@@ -241,15 +241,15 @@ window.MEA_WALKTHROUGH = {
    "worst fractal dimension": 0.1108
   },
   "notes": {
-   "question": "A TabNN classifies this record as malignant with probability 0.884. Which of its 30 features drove that?",
-   "base_proposer": "The untrained Proposer hedges: a hybrid plan with knowledge tasks about the dataset, plus two attribution tools.",
-   "base_tools": "The grounding task answers from general medical knowledge, not from this model. SHAP and LIME disagree on which features matter most.",
-   "base_actor": "The Actor merges the two rankings into eight features.",
-   "base_check": "Replacing those eight features with their dataset means barely moves the model: 0.884 → 0.776. The answer does not describe what this model relied on.",
-   "mea_proposer": "After training, the Proposer commits to a single tool that measures this model directly.",
-   "mea_tools": "Sensitivity analysis replaces one feature at a time with its mean and records how far the probability drops.",
-   "mea_actor": "The Actor reports the features with the largest measured drops.",
-   "mea_check": "Replacing these eight features drops the probability to 0.488 and flips the prediction to benign."
+   "question": "TabNN says malignant (p = 0.884). Which of the 30 features drove it?",
+   "base_proposer": "Hedges: two knowledge tasks plus two attribution tools.",
+   "base_tools": "The grounding task answers from medical knowledge, not from this model. SHAP and LIME disagree.",
+   "base_actor": "Merges both rankings into eight features.",
+   "base_check": "Barely moves the model: 0.884 → 0.776.",
+   "mea_proposer": "Commits to one tool that measures this model directly.",
+   "mea_tools": "Masks one feature at a time and records the drop.",
+   "mea_actor": "Reports the features with the largest drops.",
+   "mea_check": "0.884 → 0.488: the prediction flips to benign."
   }
  },
  "text": {
@@ -524,15 +524,15 @@ window.MEA_WALKTHROUGH = {
   },
   "text": "An obscure horror show filmed in the Everglades. Two couples stay overnight in a cabin after being made a little uneasy by the unfriendliness of the locals. Who, or what, are the Blood Stalkers? After awhile they find out. Watch for the character of the village idiot who clucks like a chicken, he certainly is weird.",
   "notes": {
-   "question": "A two-layer network predicts this review is negative, with probability 0.753. Which words drove that?",
-   "base_proposer": "The untrained Proposer plans a grounding task to find negative-sounding phrases, plus three attribution tools.",
-   "base_tools": "LIME and sensitivity analysis both rank “uneasy”, “awhile” and “stay” highest for this model, and both show “weird” pushing the other way.",
-   "base_actor": "The Actor still answers with the phrases that sound negative to a person. Of its four spans, only “uneasy” is ranked by the tools as supporting the prediction, and “weird” is ranked as working against it.",
-   "base_check": "Removing those spans lowers the probability only from 0.753 to 0.600, and the prediction stays negative.",
-   "mea_proposer": "After training, the Proposer picks sensitivity analysis alone.",
-   "mea_tools": "Sensitivity analysis removes one word at a time and records how far the probability drops.",
-   "mea_actor": "The Actor now reports the words this model actually uses, even odd ones such as “cabin” and “village”: less intuitive, more faithful.",
-   "mea_check": "Removing these six words drops the probability to 0.218 and flips the prediction to positive."
+   "question": "The model says negative (p = 0.753). Which words drove it?",
+   "base_proposer": "A grounding task for negative-sounding phrases, plus three tools.",
+   "base_tools": "LIME and sensitivity analysis agree on “uneasy”, “awhile”, “stay”. “weird” pushes the other way.",
+   "base_actor": "Picks what sounds negative to a person. Only “uneasy” is backed by the tools; “weird” works against the prediction.",
+   "base_check": "Only 0.753 → 0.600; still negative.",
+   "mea_proposer": "Sensitivity analysis alone.",
+   "mea_tools": "Deletes one word at a time and records the drop.",
+   "mea_actor": "Reports the words the model actually uses, even odd ones like “cabin”. Less intuitive, more faithful.",
+   "mea_check": "0.753 → 0.218: the prediction flips to positive."
   }
  },
  "vision": {
@@ -696,15 +696,15 @@ window.MEA_WALKTHROUGH = {
   "image": "static/walkthrough/vision_input.png",
   "image_size": 224,
   "notes": {
-   "question": "A DenseNet-121 labels this image a deer, with probability 0.601. Which region drove that?",
-   "base_proposer": "The untrained Proposer plans a grounding task that asks the language model itself to box the antlers, head and body, plus three attribution tools.",
-   "base_tools": "The grounding task places the antlers at [50, 10, 130, 60]. The three attribution maps all point lower, at the body.",
-   "base_actor": "The Actor sides with the grounding guess and answers with the antler box. Its explanation says Grad-CAM and LIME focus there; their maps do not.",
-   "base_check": "Greying out that box lowers the deer probability only from 0.601 to 0.550.",
-   "mea_proposer": "After training, the Proposer picks SmoothGrad alone.",
-   "mea_tools": "SmoothGrad averages gradients over noisy copies of the image. Its map concentrates on the deer's body and legs.",
-   "mea_actor": "The Actor answers with the region SmoothGrad suggests.",
-   "mea_check": "Greying out that region drops the deer probability to 0.018; the model now says airplane. The box is larger (34% of the image, against 8%), which the size penalty in training discourages, but the drop outweighs it."
+   "question": "DenseNet-121 says deer (p = 0.601). Which region drove it?",
+   "base_proposer": "Asks the language model itself to box the antlers, plus three attribution tools.",
+   "base_tools": "The language model puts the antlers at [50, 10, 130, 60]; all three attribution maps point lower, at the body.",
+   "base_actor": "Goes with the antler guess and claims Grad-CAM and LIME agree. Their maps don't.",
+   "base_check": "Only 0.601 → 0.550; still deer.",
+   "mea_proposer": "SmoothGrad alone.",
+   "mea_tools": "SmoothGrad's map concentrates on the body and legs.",
+   "mea_actor": "Answers with the region SmoothGrad suggests.",
+   "mea_check": "0.601 → 0.018: the model now says airplane. The box is larger (34% vs. 8% of the image), but the drop is far bigger."
   }
  }
 };

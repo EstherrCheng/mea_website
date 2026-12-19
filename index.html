@@ -17,6 +17,15 @@
 
 <!-- Page-specific styles: the bar charts and the step-through walkthrough. The theme itself stays untouched. -->
 <style>
+  /* one width for text and figures, so every block shares the same left and right edges */
+  :root { --prose: 760px; --figure: 760px; }
+  .hero h1 { font-size: clamp(30px, 2.9vw, 38px); line-height: 1.18; }
+  .deck { font-size: 18px; }
+  .hero-stats { display: flex; flex-wrap: wrap; gap: 6px 30px; margin: -6px 0 22px; font: 400 13px/1.3 var(--sans); color: var(--ink-3); }
+  .hero-stats b { display: block; font: 600 26px/1.1 var(--serif); color: var(--accent); }
+  .hero-stats p { margin: 0; }
+  .hero-stats .what { flex-basis: 100%; margin-top: 2px; }
+
   /* bar charts (Figures 1-4), drawn by the script at the end of the page */
   .mc-wrap { font-family: var(--sans); }
   .mc-cols { display: flex; }
@@ -41,31 +50,6 @@
   table.qtable tr.qcat th { padding-top: 18px; font-weight: 600; color: var(--ink); border-bottom-color: var(--rule); }
   table.qtable td:first-child { white-space: nowrap; color: var(--ink-3); }
 
-  /* step-through walkthrough: a paused video that plays one stage per click */
-  .stepper { outline: none; }
-  .stepper video { width: 100%; border: 1px solid var(--hair); background: #fff; cursor: pointer; }
-  .stepper .steps { margin: 16px 0 0; font: 400 14px/1.5 var(--sans); }
-  .stepper.ready .steps { display: none; }
-  .step-panel { display: none; margin-top: 14px; }
-  .stepper.ready .step-panel { display: block; }
-  .step-bar { display: flex; gap: 4px; margin-bottom: 14px; }
-  .step-bar button { flex: 1; height: 22px; border: 0; padding: 0; background: none; position: relative; }
-  .step-bar button::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--hair); transition: background .2s; }
-  .step-bar button.done::before { background: var(--ink-3); }
-  .step-bar button[aria-current]::before { background: var(--accent); }
-  .step-bar button:hover::before { background: var(--rule); }
-  .step-bar button[aria-current]:hover::before { background: var(--accent); }
-  .step-row { display: flex; gap: 18px; align-items: flex-start; }
-  .step-text { flex: 1; min-width: 0; min-height: 6.2em; font: 400 15px/1.55 var(--sans); color: var(--ink-2); }
-  .step-text .step-count { display: block; font: 500 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
-  .step-text b { color: var(--ink); }
-  .step-buttons { display: flex; gap: 8px; flex-shrink: 0; }
-  .step-buttons button { border: 1px solid var(--rule); background: var(--bg); border-radius: 5px; padding: 8px 14px; font: 500 13px/1 var(--sans); color: var(--ink-2); }
-  .step-buttons button:hover:not(:disabled) { border-color: var(--ink-3); }
-  .step-buttons button.next { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .step-buttons button.next:hover:not(:disabled) { background: var(--ink-2); }
-  .step-buttons button:disabled { opacity: .4; cursor: default; }
-  @media (max-width: 640px) { .step-row { flex-direction: column; } }
 
   /* interactive walkthrough built from the saved runs (static/walkthrough/data.js) */
   .wt { --base: #8b9196; --mea: var(--accent); --hl: #fdebd3; font-family: var(--sans); outline: none; }
@@ -163,9 +147,35 @@
   .wt-controls button:hover:not(:disabled) { border-color: var(--ink-3); }
   .wt-controls button.next { background: var(--ink); border-color: var(--ink); color: #fff; }
   .wt-controls button:disabled { opacity: .4; cursor: default; }
-  .wt-video { margin-top: 8px; }
-  .wt-video summary { cursor: pointer; font: 500 13px/1.4 var(--sans); color: var(--ink-3); padding: 6px 0; }
-  .wt-video[open] summary { margin-bottom: 10px; }
+  .wt-ico { display: inline-block; width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .wt-nodes button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px 5px; font-size: 11.5px; }
+  .wt-nodes .wt-ico { width: 15px; height: 15px; }
+  .wt-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+  .wt-badge { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); flex-shrink: 0; }
+  .wt-badge.mea { background: var(--hl); color: var(--mea); }
+  .wt-badge .wt-ico { width: 18px; height: 18px; }
+  .wt-head .wt-title { margin: 0; }
+  .wt-head .wt-kicker { margin: 0 0 3px; }
+  .wt-more-btn { border: 0; background: none; padding: 0; font: 500 12.5px/1 var(--sans); color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; }
+  .wt details { margin: 0 0 10px; }
+  .wt details summary { cursor: pointer; font: 500 12.5px/1.4 var(--sans); color: var(--ink-3); }
+  .wt details[open] summary { margin-bottom: 4px; }
+  .wt-verdict .wt-ico { width: 16px; height: 16px; margin-right: 4px; }
+  .wt-steps3 { list-style: none; padding: 0; margin: 0 0 12px; }
+  .wt-steps3 li { display: flex; gap: 10px; align-items: flex-start; font: 400 14px/1.45 var(--sans); margin: 0 0 8px; padding: 0; }
+  .wt-steps3 .wt-ico { width: 18px; height: 18px; color: var(--mea); margin-top: 1px; }
+  .wt-eq { overflow-x: auto; margin: 2px 0 12px 28px; }
+  .wt-eq .katex { font-size: 1.3em; }
+  .wt-tools.imgs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wt-tools.imgs .wt-card { padding: 10px; }
+  .wt-label { font: 500 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 22px 0 8px; }
+  .wt-fold { border: 1px solid var(--hair); border-radius: 6px; margin: 14px 0 0; }
+  .wt-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 14px; font: 500 14px/1.3 var(--sans); color: var(--ink); }
+  .wt-fold > summary::-webkit-details-marker { display: none; }
+  .wt-fold > summary::after { content: "Show"; margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+  .wt-fold[open] > summary::after { content: "Hide"; }
+  .wt-fold > summary small { color: var(--ink-3); font-weight: 400; }
+  .wt-fold > .wt { padding: 4px 14px 14px; }
   .wt-missing { font: 400 14px/1.5 var(--sans); color: var(--ink-3); }
 
   @media (max-width: 760px) {
@@ -190,7 +200,13 @@
 <main>
   <section class="hero">
     <h1>MEA: A Reward-Driven Multi-Agent System for Faithful Model Explanations</h1>
-    <p class="deck">A Proposer agent picks the explanation tools and an Actor agent turns their output into an answer. Both are trained end to end against perturbation-based faithfulness, across tabular, text and vision models.</p>
+    <p class="deck">Frontier LLMs explain model predictions in ways that sound right but do not match how the model actually behaves. MEA trains a Proposer, which picks the explanation tools, and an Actor, which turns their output into an answer, with faithfulness as the reinforcement-learning reward, so its explanations are verifiably grounded in model behavior rather than merely plausible.</p>
+    <div class="hero-stats">
+      <p><b>+51%</b>tabular</p>
+      <p><b>+20%</b>text</p>
+      <p><b>+29%</b>vision</p>
+      <p class="what">faithfulness over the untrained backbone, ahead of post-hoc explainers, agentic and closed-source baselines</p>
+    </div>
     <p class="byline">Yuyang Cheng<sup>1</sup> · Raghav Kaushik Ravi<sup>2</sup> · Srivarshinee Sridhar<sup>2</sup> · Sriparna Saha<sup>3</sup> · Akash Ghosh<sup>3</sup> · <a href="https://chirag-agarwall.github.io/">Chirag Agarwal</a><sup>1</sup></p>
     <p class="links"><sup>1</sup><a href="https://chirag-agarwall.github.io/">Aikyam Lab</a>, University of Virginia · <sup>2</sup>Vellore Institute of Technology · <sup>3</sup>Indian Institute of Technology Patna</p>
     <p class="links"><a href="https://arxiv.org/pdf/2610.02480">Paper</a> · <a href="https://arxiv.org/abs/2610.02480">arXiv</a> · <a href="https://github.com/AikyamLab/xai-agent">Code</a> · <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark">MEA-Bench</a></p>
@@ -202,85 +218,50 @@
 
   <section>
     <h2 id="abstract">Abstract</h2>
-    <p>Recent years have seen the employment of a plethora of machine learning (ML) models in high-stakes domains, but they remain largely opaque to the practitioners who act on their predictions. While post-hoc explanation methods offer a lens into this model behavior, wielding them effectively demands expertise most domain experts lack: navigating high-dimensional outputs, selecting the best explanations, and synthesizing evidence across disparate tools. To this end, we present <b>MEA</b>, a multi-agent framework that removes the explanation knowledge barrier entirely: a <b>Proposer</b> agent selects and configures explanation tools based on the question and modality, while an <b>Actor</b> agent is optimized end-to-end against faithfulness, transforming the outputs into natural language explanations grounded in model behavior across tabular, text, and vision modalities.</p>
-    <p>Further, we introduce diverse question types spanning feature attribution, counterfactual reasoning, and spurious feature detection, each paired with a perturbation-based faithfulness metric. We find that frontier LLMs systematically produce unfaithful explanations. By optimizing against faithfulness rewards augmented with a modality-adaptive penalty, MEA consistently outperforms post hoc explainers, agentic, and closed-source baselines across six datasets, with reward-driven optimization yielding faithfulness gains of <mark>+51%</mark> (tabular), <mark>+20%</mark> (text), and <mark>+29%</mark> (vision) over the untrained backbone.</p>
-    <p>More broadly, our findings suggest that AI agents themselves can serve as a scalable, adaptable interface to ML explainability, opening a path toward natural-language explainability that generalizes beyond the fixed, single-purpose tools that have long defined the field.</p>
+    <p>Recent years have seen the employment of a plethora of machine learning (ML) models in high-stakes domains, but they remain largely opaque to the practitioners who act on their predictions. While post-hoc explanation methods offer a lens into this model behavior, wielding them effectively demands expertise most domain experts lack: navigating high-dimensional outputs, selecting the best explanations, and synthesizing evidence across disparate tools. To this end, we present <b>MEA</b>, a multi-agent framework that removes the explanation knowledge barrier entirely: a <i>Proposer</i> agent selects and configures explanation tools based on the question and modality, while an <i>Actor</i> agent is optimized end-to-end against faithfulness, transforming the outputs into natural language explanations grounded in model behavior across tabular, text, and vision modalities. Further, we introduce diverse question types spanning feature attribution, counterfactual reasoning, and spurious feature detection, each paired with a perturbation-based faithfulness metric. We find that frontier LLMs systematically produce unfaithful explanations. By optimizing against faithfulness rewards augmented with a modality-adaptive penalty, MEA consistently outperforms post hoc explainers, agentic, and closed-source baselines across six datasets, with reward-driven optimization yielding faithfulness gains of <mark>+51%</mark> (tabular), <mark>+20%</mark> (text), and <mark>+29%</mark> (vision) over the untrained backbone. More broadly, our findings suggest that AI agents themselves can serve as a scalable, adaptable interface to ML explainability, opening a path toward natural-language explainability that generalizes beyond the fixed, single-purpose tools that have long defined the field.</p>
   </section>
 
   <section>
     <h2 id="method">Method</h2>
-    <p>MEA splits explanation into two jobs. The first agent decides <i>how</i> to answer a question; the second carries the plan out and writes the answer in a form that can be tested.</p>
+    <p>MEA runs two agents on one shared multimodal LLM backbone, Qwen3.6-35B-A3B fine-tuned with LoRA.</p>
 
     <h3 id="proposer">Proposer agent</h3>
     <ul>
-      <li>Takes the question type, the input modality and the model's prediction as context.</li>
-      <li>Selects an explanation strategy: the tools, the reasoning mode (autonomous, tool-based or hybrid) and the subtasks.</li>
-      <li>Learns its strategy from faithfulness feedback, with no hand-crafted routing rules.</li>
+      <li>Sees the question, the input and the model's prediction.</li>
+      <li>Outputs a strategy: a reasoning mode (autonomous, tools or hybrid), the XAI tools to run, and grounding or reasoning subtasks for the Actor.</li>
+      <li>Is trained, where prior conversational systems route questions with fixed pipelines or hand-crafted rules.</li>
     </ul>
 
     <h3 id="actor">Actor agent</h3>
     <ul>
-      <li>Runs the selected XAI tools: LIME, SHAP, GradCAM, Integrated Gradients, SmoothGrad and others.</li>
-      <li>Converts raw attribution outputs into structured summaries.</li>
-      <li>Produces a grounded explanation: a bounding box for vision, a token span for text, a feature list for tabular data.</li>
+      <li>Runs each selected tool against the model and turns its output into a structured text summary.</li>
+      <li>Reasons over the summaries and answers in a form that can be tested: the top 25% of features (tabular) or tokens (text), or a bounding box around the top 1% of attributions (vision).</li>
     </ul>
 
     <h3 id="training">End-to-end training</h3>
-    <p>Both agents are fine-tuned jointly on Qwen3.6-35B-A3B with GRPO, using faithfulness scores as sparse rewards. For each question the policy samples <span class="tex" data-tex="K"></span> answers, scores each one, and normalizes the rewards within the group:</p>
+    <p>Faithfulness is the reward. Each answer is tested by masking what it names (mean-filled for tabular, span-deleted for text, grey-filled for vision) and re-querying the model. Raw faithfulness invites reward hacking, such as masking the whole image or calling every tool, so the reward adds a modality-adaptive penalty:</p>
     <div class="eq">
-      <div class="tex" data-tex="A_k = \frac{r_k - \operatorname{mean}(r_1,\dots,r_K)}{\operatorname{std}(r_1,\dots,r_K)}"></div>
+      <div class="tex" data-tex="R = \max\!\Big(0,\ \min\!\big(1,\ \tilde m - \lambda_{\text{tool}}\,\tfrac{n_{\text{tools}}}{n_{\max}}\big)\Big)"></div>
+      <div class="tex" data-tex="\tilde m = \begin{cases} \max(0,\ m - \lambda_{\text{size}}\,\rho) & \text{vision} \\ m & \text{tabular, text} \end{cases}"></div>
+      <p>Here <span class="tex" data-tex="m"></span> is the faithfulness score, <span class="tex" data-tex="\rho"></span> the box-to-image area ratio, <span class="tex" data-tex="n_{\text{tools}}"></span> the number of tools and tasks invoked (<span class="tex" data-tex="n_{\max} = 9"></span>), <span class="tex" data-tex="\lambda_{\text{size}} = 0.3"></span> and <span class="tex" data-tex="\lambda_{\text{tool}} = 0.05"></span>.</p>
     </div>
-    <p>A <b>modality-adaptive penalty</b> prevents reward hacking: a bounding-box size penalty for vision and an L1 tool-count penalty across all modalities. The same advantage signal flows to both agents, so a misaligned strategy cannot be silently compensated.</p>
-    <aside class="note">Penalty weights: <span class="tex" data-tex="\lambda_{\text{size}} = 0.3"></span> for the box size, <span class="tex" data-tex="\lambda_{\text{tool}} = 0.05"></span> for the tool count.</aside>
+    <p>GRPO samples <span class="tex" data-tex="K"></span> answers per question and normalizes their rewards within the group. The advantage is applied to both the Proposer and the Actor:</p>
+    <div class="eq">
+      <div class="tex" data-tex="\hat A_k = \frac{R_k - \operatorname{mean}(R_1,\dots,R_K)}{\operatorname{std}(R_1,\dots,R_K)}"></div>
+    </div>
   </section>
 
   <section>
     <h2 id="walkthrough" data-toc="Walkthrough">Walkthrough: one question, before and after training</h2>
-    <p>Each example follows one question through the untrained agents, then through the trained MEA. Every number, tool ranking, piece of reasoning and answer shown comes from the saved runs. Click <b>Next</b> to reveal the next step, use the arrow keys, or click a step in the bar to jump to it.</p>
-    <div class="tabs wide">
-      <div class="tab-panel" data-label="Tabular · Breast Cancer"><div class="wt" data-example="tabular" tabindex="0" aria-label="Tabular walkthrough"></div></div>
-      <div class="tab-panel" data-label="Text · IMDB review"><div class="wt" data-example="text" tabindex="0" aria-label="Text walkthrough"></div></div>
-      <div class="tab-panel" data-label="Vision · STL-10 image"><div class="wt" data-example="vision" tabindex="0" aria-label="Vision walkthrough"></div></div>
-    </div>
-    <details class="wide wt-video">
-      <summary>Watch the same tabular and vision examples as an animation</summary>
-      <div class="tabs">
-        <div class="tab-panel" data-label="Tabular · Breast Cancer">
-          <div class="stepper" tabindex="0" aria-label="Tabular walkthrough">
-            <video muted playsinline preload="auto" controls src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20tabular.mp4"></video>
-            <!-- Each li is one stage. data-t is the second at which the video pauses, after that stage has finished drawing. -->
-            <ol class="steps">
-              <li data-t="2.65"><b>The question.</b> A user asks which input features were most responsible for the prediction. The input is one Breast Cancer record, which a TabNN classifies as malignant.</li>
-              <li data-t="5.25"><b>The Proposer plans.</b> It chooses a hybrid approach: reasoning alone can give domain context about the dataset, but it cannot quantify how much each feature contributed to this one prediction.</li>
-              <li data-t="7.65"><b>Strategy and tools.</b> Strategy: hybrid, with Grounding, Reasoning, SHAP and LIME. The tools run against the model.</li>
-              <li data-t="10.25"><b>The Actor explains.</b> SHAP ranks smoothness error and mean smoothness highest; LIME ranks mean concavity and worst radius. The Actor merges them into a list of responsible features.</li>
-              <li data-t="14.15"><b>Faithfulness check.</b> The listed features are masked with their mean values and the model is asked again. The malignant probability falls only from 0.884 to 0.776 and the class stays the same: <b>faithfulness 0.108</b>.</li>
-              <li data-t="18.05"><b>Reward and GRPO training.</b> The faithfulness score is the reward. GRPO turns a batch of rewards into advantages and updates the Proposer and the Actor with the same signal; the rest of the video shows the trained agents.</li>
-              <li data-t="21.15"><b>The trained Proposer plans.</b> It now chooses leave-one-out sensitivity analysis, which measures each feature's causal effect by perturbing it directly.</li>
-              <li data-t="23.65"><b>A narrower strategy.</b> Strategy: tool, with Sensitivity Analysis alone.</li>
-              <li data-t="27.25"><b>The trained Actor explains.</b> Worst compactness causes the largest drop when it is removed, so the new list starts with worst compactness, mean perimeter and worst symmetry.</li>
-              <li data-t="end"><b>Higher faithfulness.</b> Masking the new features drops the probability from 0.884 to 0.488 and flips the prediction: <b>faithfulness 0.396</b>, up from 0.108.</li>
-            </ol>
-          </div>
-        </div>
-        <div class="tab-panel" data-label="Vision · deer image">
-          <div class="stepper" tabindex="0" aria-label="Vision walkthrough">
-            <video muted playsinline preload="auto" controls src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20vision.mp4"></video>
-            <ol class="steps">
-              <li data-t="2.65"><b>The question.</b> A user asks which part of the input was most responsible for the model's prediction. The model labels the image a deer.</li>
-              <li data-t="5.25"><b>The Proposer plans.</b> It chooses a hybrid approach: reasoning gives semantic context (the animal is a deer), but lacks the pixel-level precision to find the exact features that drove the prediction.</li>
-              <li data-t="7.65"><b>Strategy and tools.</b> Strategy: hybrid, with Grounding, Reasoning, GradCAM, Integrated Gradients and LIME. The tools run against the model.</li>
-              <li data-t="10.25"><b>The Actor explains.</b> The tools return saliency maps. The Actor reasons that antlers set a deer apart from a horse, sees GradCAM and LIME focus on the upper centre, and answers with the box [50, 10, 130, 60], where its own grounding step guessed the antlers are.</li>
-              <li data-t="14.15"><b>Faithfulness check.</b> The box is masked with the mean pixel value and the model is asked again. The deer probability falls only from 0.601 to 0.550 and the class stays the same: <b>faithfulness 0.051</b>.</li>
-              <li data-t="18.75"><b>Reward and GRPO training.</b> The faithfulness score is the reward. GRPO turns a batch of rewards into advantages and updates the Proposer and the Actor with the same signal; the rest of the video shows the trained agents.</li>
-              <li data-t="21.75"><b>The trained Proposer plans.</b> It now chooses SmoothGrad, which averages gradients over noisy copies of the input and gives smoother, more stable maps.</li>
-              <li data-t="23.85"><b>A narrower strategy.</b> Strategy: tool, with SmoothGrad alone.</li>
-              <li data-t="26.75"><b>The trained Actor explains.</b> SmoothGrad's highest attention lies in the box [13, 91, 193, 187], which covers the deer's body rather than its head.</li>
-              <li data-t="end"><b>Higher faithfulness.</b> Masking the new box drops the deer probability from 0.601 to 0.019 and changes the prediction: <b>faithfulness 0.583</b>, up from 0.051.</li>
-            </ol>
-          </div>
-        </div>
-      </div>
+    <p>The same question, answered first by the untrained agents and then by MEA. Everything shown comes from the saved runs. Click <b>Next</b> or use the arrow keys.</p>
+    <div class="wt" data-example="vision" tabindex="0" aria-label="Vision walkthrough"></div>
+    <details class="wt-fold">
+      <summary>Tabular example <small>Breast Cancer · TabNN</small></summary>
+      <div class="wt" data-example="tabular" tabindex="0" aria-label="Tabular walkthrough"></div>
+    </details>
+    <details class="wt-fold">
+      <summary>Text example <small>IMDB review · two-layer network</small></summary>
+      <div class="wt" data-example="text" tabindex="0" aria-label="Text walkthrough"></div>
     </details>
   </section>
 
@@ -311,7 +292,7 @@
 
   <section>
     <h2 id="benchmark">MEA-Bench</h2>
-    <p>The first model- and modality-agnostic benchmark for agentic XAI. Each instance pairs an input sample with an automatically generated analytical prompt for one of the ten question types, evaluated against perturbation-based faithfulness metrics. It is available on <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark">Hugging Face</a>.</p>
+    <p>MEA-Bench pairs each input with a question from our taxonomy, the first model- and modality-agnostic one, and scores answers with perturbation-based faithfulness metrics. It covers three modalities, six model architectures and six datasets. It is available on <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark">Hugging Face</a>.</p>
     <figure>
       <table>
         <thead><tr><th>MEA-Bench</th><th>Count</th></tr></thead>
@@ -359,22 +340,6 @@
   </section>
 
   <section>
-    <h2 id="case-study">Case study</h2>
-    <p>End-to-end pipeline executions on representative samples from each modality: the input, the Proposer's strategy, the Actor's output and the faithfulness evaluation.</p>
-    <div class="tabs wide">
-      <div class="tab-panel" data-label="Tabular">
-        <img src="static/images/mea_case_study_split_by_modality_tabular.png" alt="MEA case study on a tabular input: the record, the Proposer's strategy, the Actor's feature list and its faithfulness score.">
-      </div>
-      <div class="tab-panel" data-label="Text">
-        <img src="static/images/mea_case_study_split_by_modality_text.png" alt="MEA case study on a text input: the sentence, the Proposer's strategy, the Actor's token span and its faithfulness score.">
-      </div>
-      <div class="tab-panel" data-label="Vision">
-        <img src="static/images/mea_case_study_split_by_modality_vision.png" alt="MEA case study on an image: the image, the Proposer's strategy, the Actor's bounding box and its faithfulness score.">
-      </div>
-    </div>
-  </section>
-
-  <section>
     <h2 id="citation">Citation</h2>
     <pre class="bib">@article{cheng2026mea,
   title         = {{MEA}: A Reward-Driven Multi-Agent System for
@@ -408,199 +373,187 @@
    Proposer / tools / Actor / faithfulness check, GRPO training, then the same four steps for MEA. */
 (() => {
   const DATA = window.MEA_WALKTHROUGH;
+  const ICON_PATHS = {
+    question: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.4v.3"/><path d="M12 16.4v.1"/>',
+    proposer: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.4.3.6.8.6 1.3V16h6v-.9c0-.5.2-1 .6-1.3A6 6 0 0 0 12 3z"/>',
+    tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+    actor: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    check: '<path d="M12 3v18M8 21h8M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+    train: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>',
+    yes: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/>',
+    no: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    sample: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>',
+    score: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    update: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  };
+  const icon = k => `<svg class="wt-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[k]}</svg>`;
+
   const STEPS = [
-    { id: "question",     group: "input", label: "Question" },
-    { id: "base_proposer", group: "base", label: "Proposer", run: "base" },
-    { id: "base_tools",    group: "base", label: "Tools",    run: "base" },
-    { id: "base_actor",    group: "base", label: "Actor",    run: "base" },
-    { id: "base_check",    group: "base", label: "Check",    run: "base" },
-    { id: "train",        group: "train", label: "GRPO" },
-    { id: "mea_proposer",  group: "mea",  label: "Proposer", run: "mea" },
-    { id: "mea_tools",     group: "mea",  label: "Tools",    run: "mea" },
-    { id: "mea_actor",     group: "mea",  label: "Actor",    run: "mea" },
-    { id: "mea_check",     group: "mea",  label: "Check",    run: "mea" },
+    { id: "question",      group: "input", label: "Question", icon: "question" },
+    { id: "base_proposer", group: "base",  label: "Proposer", icon: "proposer", run: "base" },
+    { id: "base_tools",    group: "base",  label: "Tools",    icon: "tools",    run: "base" },
+    { id: "base_actor",    group: "base",  label: "Actor",    icon: "actor",    run: "base" },
+    { id: "base_check",    group: "base",  label: "Check",    icon: "check",    run: "base" },
+    { id: "train",         group: "train", label: "GRPO",     icon: "train" },
+    { id: "mea_proposer",  group: "mea",   label: "Proposer", icon: "proposer", run: "mea" },
+    { id: "mea_tools",     group: "mea",   label: "Tools",    icon: "tools",    run: "mea" },
+    { id: "mea_actor",     group: "mea",   label: "Actor",    icon: "actor",    run: "mea" },
+    { id: "mea_check",     group: "mea",   label: "Check",    icon: "check",    run: "mea" },
   ];
+  const TITLES = { question: "The question", proposer: "Proposer plans", tools: "Tools run", actor: "Actor answers", check: "Faithfulness check", train: "Training" };
   const GROUPS = { input: "Input", base: "Untrained agents", train: "Training", mea: "MEA (trained)" };
+  const MASKING = { tabular: "Listed features set to their dataset means.", text: "Listed words deleted.", vision: "Box filled with the mean pixel value." };
+  const UNIT = { tabular: "features", text: "words", vision: "box" };
+  const TOOL = { shap: "SHAP", lime: "LIME", integrated_gradients: "Integrated Gradients", gradcam: "Grad-CAM", smoothgrad: "SmoothGrad", guided_backprop: "Guided Backprop", sensitivity_analysis: "Sensitivity analysis" };
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   const f3 = x => Number(x).toFixed(3);
-  const MASKING = {
-    tabular: "Each listed feature is replaced by its mean over the dataset, and the model is asked again.",
-    text: "The listed words are deleted from the review, and the model is asked again.",
-    vision: "The box is filled with the mean pixel value, and the model is asked again.",
-  };
-  const ANSWER_UNIT = { tabular: "features", text: "spans", vision: "box" };
 
-  const answerItems = (ex, run) => {
-    const o = ex[run].output;
-    if (o.feature_keys) return o.feature_keys;
-    if (o.text_spans) return o.text_spans;
-    return [`[${o.bounding_box.join(", ")}]`];
-  };
+  /* a long text shows its first sentence and a "more" button */
+  function brief(text, cls = "wt-quote") {
+    const m = String(text).match(/^(.+?[.!?])\s+(.+)$/s);
+    if (!m) return `<p class="${cls}">${esc(text)}</p>`;
+    return `<p class="${cls}">${esc(m[1])} <span hidden>${esc(m[2])}</span> <button type="button" class="wt-more-btn">more</button></p>`;
+  }
 
-  /* ----- the input panel: plain, with an answer highlighted, or as masked for the check ----- */
   function boxDiv(box, size, cls = "", label = "") {
     const [x1, y1, x2, y2] = box, p = v => (100 * v / size).toFixed(2) + "%";
     return `<div class="wt-box ${cls}" style="left:${p(x1)};top:${p(y1)};width:${p(x2 - x1)};height:${p(y2 - y1)}">${label ? `<b>${esc(label)}</b>` : ""}</div>`;
   }
 
+  /* ----- input panel: plain, with an answer highlighted, or masked as in the check ----- */
   function inputHTML(ex, mode, run) {
     if (ex.modality === "tabular") {
       const on = run ? new Set(ex[run].output.feature_keys) : new Set();
       const masked = mode === "masked" ? ex[run].masked : {};
-      const rows = Object.entries(ex.features).map(([k, v]) => {
-        const m = k in masked;
-        return `<tr class="${on.has(k) ? "on" : ""}"><td>${esc(k)}</td><td>${m ? `<s>${v}</s>${masked[k]}` : v}</td></tr>`;
-      }).join("");
-      return `<table class="wt-feats"><tbody>${rows}</tbody></table>`;
+      return `<table class="wt-feats"><tbody>${Object.entries(ex.features).map(([k, v]) =>
+        `<tr class="${on.has(k) ? "on" : ""}"><td>${esc(k)}</td><td>${k in masked ? `<s>${v}</s>${masked[k]}` : v}</td></tr>`).join("")}</tbody></table>`;
     }
     if (ex.modality === "text") {
       const t = ex.text, ranges = run ? [...ex[run].removed].sort((a, b) => a[0] - b[0]) : [];
       let out = "", pos = 0;
       for (const [a, b] of ranges) {
-        out += esc(t.slice(pos, a));
-        out += mode === "masked" ? `<del>${esc(t.slice(a, b))}</del>` : `<mark>${esc(t.slice(a, b))}</mark>`;
+        out += esc(t.slice(pos, a)) + (mode === "masked" ? `<del>${esc(t.slice(a, b))}</del>` : `<mark>${esc(t.slice(a, b))}</mark>`);
         pos = b;
       }
       return `<p class="wt-text">${out + esc(t.slice(pos))}</p>`;
     }
     const src = mode === "masked" ? ex[run].masked_image : ex.image;
-    const box = run ? boxDiv(ex[run].output.bounding_box, ex.image_size, run === "base" ? "base" : "", run === "base" ? "untrained answer" : "MEA answer") : "";
-    return `<div class="wt-img"><img src="${src}" alt="The input image: a deer standing on a road${mode === "masked" ? ", with the answer box greyed out" : ""}.">${box}</div>`;
+    const box = run ? boxDiv(ex[run].output.bounding_box, ex.image_size, run === "base" ? "base" : "", run === "base" ? "untrained" : "MEA") : "";
+    return `<div class="wt-img"><img src="${src}" alt="The input image: a deer on a road${mode === "masked" ? ", with the answer box greyed out" : ""}.">${box}</div>`;
   }
 
   function inputState(ex, step) {
-    const run = step.run;
-    if (step.id.endsWith("_actor")) return { mode: "answer", run, title: run === "base" ? "Untrained answer" : "MEA answer", caption: `Highlighted: the ${ANSWER_UNIT[ex.modality]} the Actor named.` };
-    if (step.id.endsWith("_check")) return { mode: "masked", run, title: "What the model sees in the check", caption: MASKING[ex.modality] };
-    return { mode: "plain", run: null, title: `${ex.dataset} · ${ex.model}`, caption: `The model predicts <b>${esc(ex.prediction)}</b> with probability ${f3(ex.p0)}.` };
+    if (step.id.endsWith("_actor")) return { mode: "answer", run: step.run, title: step.run === "base" ? "Untrained answer" : "MEA answer", caption: `Highlighted: the ${UNIT[ex.modality]} the Actor named.` };
+    if (step.id.endsWith("_check")) return { mode: "masked", run: step.run, title: "Masked input", caption: MASKING[ex.modality] };
+    return { mode: "plain", run: null, title: `${ex.dataset} · ${ex.model}`, caption: `Prediction: <b>${esc(ex.prediction)}</b> (p = ${f3(ex.p0)})` };
   }
 
-  /* ----- stage content for each step ----- */
-  const toolName = t => ({ shap: "SHAP", lime: "LIME", integrated_gradients: "Integrated Gradients", gradcam: "Grad-CAM", smoothgrad: "SmoothGrad", guided_backprop: "Guided Backprop", sensitivity_analysis: "Sensitivity analysis" }[t] || t);
-  const taskName = t => ({ grounding: "grounding task", reasoning: "reasoning task", comparison: "comparison task" }[t] || `${t} task`);
-
+  /* ----- stage pieces ----- */
   function probRows(rows) {
     const ghost = r => r.from > 0 && r.from !== r.to ? `<div class="ghost" style="width:${(100 * r.from).toFixed(1)}%"></div>` : "";
-    const legend = rows.some(r => r.from > 0 && r.from !== r.to) ? `<p class="wt-prob-legend">Dashed outline: before masking (${f3(rows[0].from)})</p>` : "";
+    const legend = rows.some(r => r.from > 0 && r.from !== r.to) ? `<p class="wt-prob-legend">dashed: before masking (${f3(rows[0].from)})</p>` : "";
     return `<div class="wt-prob">${rows.map(r => `<div class="wt-prob-row"><span>${esc(r.label)}</span><div class="track">${ghost(r)}<div class="fill ${r.cls || ""}" style="width:${(100 * r.from).toFixed(1)}%" data-to="${(100 * r.to).toFixed(1)}"></div></div><span class="val" data-val="${r.to}">${f3(r.from)}</span></div>`).join("")}${legend}</div>`;
   }
 
   function rankCard(tr) {
     const max = Math.max(...tr.top.map(i => Math.abs(i.value))) || 1;
-    const rows = tr.top.map(i => `<span class="n" title="${esc(i.name)}">${esc(i.name)}</span><div><div class="bar ${i.value < 0 ? "neg" : ""}" data-w="${(100 * Math.abs(i.value) / max).toFixed(1)}"></div></div><span class="v">${i.value > 0 ? "+" : ""}${i.value.toFixed(3)}</span>`).join("");
-    return `<div class="wt-card"><h4>${esc(tr.name)}<small>${esc(tr.score_label)}</small></h4><div class="wt-rank">${rows}</div></div>`;
+    return `<div class="wt-card"><h4>${esc(tr.name)}<small>${esc(tr.score_label)}</small></h4><div class="wt-rank">${tr.top.map(i =>
+      `<span class="n">${esc(i.name)}</span><div><div class="bar ${i.value < 0 ? "neg" : ""}" data-w="${(100 * Math.abs(i.value) / max).toFixed(1)}"></div></div><span class="v">${i.value > 0 ? "+" : ""}${i.value.toFixed(3)}</span>`).join("")}</div></div>`;
   }
 
   function imageCard(ex, tr) {
-    return `<div class="wt-card"><h4>${esc(tr.name)}</h4><figure><div class="wt-img">` +
-      `<img src="${tr.image}" alt="${esc(tr.name)} saliency map over the input image.">${tr.box ? boxDiv(tr.box, ex.image_size, "base dashed") : ""}</div>` +
-      `<figcaption class="wt-small">Suggested box [${tr.box.join(", ")}]</figcaption></figure></div>`;
+    return `<div class="wt-card"><h4>${esc(tr.name)}</h4><figure><div class="wt-img"><img src="${tr.image}" alt="${esc(tr.name)} saliency map over the input image.">${boxDiv(tr.box, ex.image_size, "base dashed")}</div><figcaption class="wt-small">box [${tr.box.join(", ")}]</figcaption></figure></div>`;
   }
 
-  function taskCard(ex, t) {
+  function groundingCard(ex, t) {
     let body = "";
     if (t.features) body = `<div class="wt-chips">${t.features.map(x => `<span class="wt-chip task">${esc(x)}</span>`).join("")}</div>`;
     if (t.spans && ex.modality === "text") body = `<div class="wt-chips">${t.spans.map(x => `<span class="wt-chip task">${esc(x)}</span>`).join("")}</div>`;
-    if (t.boxes) body = `<div class="wt-img" style="max-width:240px;margin:0 0 8px">` + `<img src="${ex.image}" alt="The input image with the boxes the language model proposed.">` +
-      Object.entries(t.boxes).map(([k, b]) => boxDiv(b, ex.image_size, k === "antlers" ? "base" : "base dashed", k === "antlers" ? "antlers" : "")).join("") + `</div>` +
-      `<p class="wt-small">${Object.entries(t.boxes).map(([k, b]) => `${esc(k.replace("_", " "))} [${b.join(", ")}]`).join(" · ")}</p>`;
-    return `<div class="wt-card"><h4>Grounding task<small>answered by the language model itself</small></h4><p class="wt-small">${esc(t.query)}</p>${body}</div>`;
+    if (t.boxes) body = `<div class="wt-img" style="max-width:220px;margin:0 0 6px"><img src="${ex.image}" alt="The input image with the boxes the language model proposed.">` +
+      Object.entries(t.boxes).map(([k, b]) => boxDiv(b, ex.image_size, k === "antlers" ? "base" : "base dashed", k === "antlers" ? "antlers" : "")).join("") + `</div>`;
+    return `<div class="wt-card"><h4>Grounding task<small>the language model's own answer</small></h4>${body}<details><summary>Prompt</summary><p class="wt-small">${esc(t.query)}</p></details></div>`;
   }
 
   function stageHTML(ex, k) {
-    const step = STEPS[k], note = ex.notes[step.id] || "";
-    const kicker = `<p class="wt-kicker ${step.group === "mea" ? "mea" : ""}">${GROUPS[step.group]} · step ${k + 1} of ${STEPS.length}</p>`;
-    const head = (title) => `${kicker}<h3 class="wt-title">${title}</h3><p class="wt-note">${esc(note)}</p>`;
-    const run = step.run ? ex[step.run] : null;
+    const step = STEPS[k], run = step.run ? ex[step.run] : null, mea = step.group === "mea";
+    const head = `<div class="wt-head"><span class="wt-badge ${mea ? "mea" : ""}">${icon(step.icon)}</span><div><p class="wt-kicker ${mea ? "mea" : ""}">${GROUPS[step.group]}</p><p class="wt-title">${TITLES[step.icon]}</p></div></div>` +
+      (ex.notes[step.id] ? `<p class="wt-note">${esc(ex.notes[step.id])}</p>` : "");
 
     if (step.id === "question")
-      return head("The question") +
-        `<p class="wt-quote">“${esc(ex.question)}”</p>` +
-        probRows([{ label: `P(${ex.prediction})`, from: ex.p0, to: ex.p0 }]);
+      return head + `<p class="wt-quote">“${esc(ex.question)}”</p>` + probRows([{ label: `P(${ex.prediction})`, from: ex.p0, to: ex.p0 }]);
 
-    if (step.id.endsWith("_proposer")) {
-      const tasks = run.tasks.map(t => `<span class="wt-chip task">${esc(taskName(t.type))}</span>`).join("");
-      const tools = run.tools.map(t => `<span class="wt-chip strong">${esc(toolName(t))}</span>`).join("");
-      return head("The Proposer plans") +
-        `<div class="wt-chips"><span class="wt-chip">Strategy: ${esc(run.strategy === "tools" ? "tools only" : run.strategy)}</span>${tasks}${tools}</div>` +
-        `<p class="wt-quote">${esc(run.strategy_reasoning)}</p>` +
-        `<p class="wt-small"><b>Why these tools.</b> ${esc(run.tool_reasoning)}</p>`;
+    if (step.icon === "proposer")
+      return head +
+        `<div class="wt-chips"><span class="wt-chip">${esc(run.strategy === "tools" ? "tools only" : run.strategy)}</span>` +
+        run.tasks.map(t => `<span class="wt-chip task">${esc(t.type)} task</span>`).join("") +
+        run.tools.map(t => `<span class="wt-chip strong">${esc(TOOL[t] || t)}</span>`).join("") + `</div>` +
+        brief(run.strategy_reasoning) +
+        `<details><summary>Why these tools</summary><p class="wt-small">${esc(run.tool_reasoning)}</p></details>`;
+
+    if (step.icon === "tools") {
+      const g = run.tasks.find(t => t.type === "grounding");
+      return head + `<div class="wt-tools ${ex.modality === "vision" ? "imgs" : ""}">${run.tool_results.map(tr => tr.top ? rankCard(tr) : imageCard(ex, tr)).join("")}</div>` + (g ? groundingCard(ex, g) : "");
     }
 
-    if (step.id.endsWith("_tools")) {
-      const cards = run.tool_results.map(tr => tr.top ? rankCard(tr) : imageCard(ex, tr)).join("");
-      const grounding = run.tasks.find(t => t.type === "grounding");
-      const others = run.tasks.filter(t => t.type !== "grounding");
-      return head("The tools run") + `<div class="wt-tools">${cards}</div>` +
-        (grounding ? taskCard(ex, grounding) : "") +
-        (others.length ? `<p class="wt-small">Also run: ${others.map(t => `${esc(taskName(t.type))} (“${esc(t.query)}”)`).join("; ")}</p>` : "");
+    if (step.icon === "actor") {
+      const o = run.output, items = o.feature_keys || o.text_spans || [`[${o.bounding_box.join(", ")}]`];
+      return head + `<div class="wt-chips">${items.map(x => `<span class="wt-chip hl">${esc(x)}</span>`).join("")}</div>` + brief(run.explanation);
     }
 
-    if (step.id.endsWith("_actor"))
-      return head("The Actor answers") +
-        `<p class="wt-quote">${esc(run.explanation)}</p>` +
-        `<p class="wt-small" style="margin-bottom:6px">Structured answer, highlighted in the input:</p>` +
-        `<div class="wt-chips">${answerItems(ex, step.run).map(x => `<span class="wt-chip hl">${esc(x)}</span>`).join("")}</div>`;
-
-    if (step.id.endsWith("_check")) {
+    if (step.icon === "check") {
       const f = run.faith;
-      const verdict = f.flipped
-        ? `<span class="flip">Prediction flips: ${esc(f.cls0)} → ${esc(f.cls1)}</span>`
-        : `<span class="same">Prediction unchanged: still ${esc(f.cls1)}</span>`;
-      let html = head("The faithfulness check") +
-        probRows([{ label: `P(${f.cls0})`, from: f.p0, to: f.p1 }]) +
-        `<p class="wt-verdict">${verdict}</p>` +
-        `<div class="wt-score ${step.run}"><b>${f3(f.score)}</b><span>faithfulness = ${f3(f.p0)} − ${f3(f.p1)}, the drop in probability</span></div>`;
-      if (step.run === "mea") {
-        const b = ex.base.faith;
-        html += `<p class="wt-small" style="margin-bottom:6px">Same question, before and after training:</p><div class="wt-compare">` +
-          probRows([{ label: "Untrained", from: 0, to: b.score, cls: "base" }, { label: "MEA", from: 0, to: f.score, cls: "mea" }]) + `</div>`;
-      }
+      let html = head + probRows([{ label: `P(${f.cls0})`, from: f.p0, to: f.p1 }]) +
+        `<p class="wt-verdict">${f.flipped ? `<span class="flip">${icon("yes")}flips: ${esc(f.cls0)} → ${esc(f.cls1)}</span>` : `<span class="same">${icon("no")}unchanged: still ${esc(f.cls1)}</span>`}</p>` +
+        `<div class="wt-score ${step.run}"><b>${f3(f.score)}</b><span>faithfulness = probability drop</span></div>`;
+      if (step.run === "mea")
+        html += `<div class="wt-compare">${probRows([{ label: "Untrained", from: 0, to: ex.base.faith.score, cls: "base" }, { label: "MEA", from: 0, to: f.score, cls: "mea" }])}</div>`;
       return html;
     }
 
-    // GRPO training
-    const b = ex.base.faith;
-    return head("Training with faithfulness as the reward") +
-      `<div class="wt-train"><p class="wt-note">The check just scored the untrained answer <b>${f3(b.score)}</b>. During training, that kind of score is the reward:</p><ol>` +
-      `<li>For each training question, the agents sample <i>K</i> answers.</li>` +
-      `<li>Each answer is scored by the same check, minus penalties for using many tools and, for images, for large boxes.</li>` +
-      `<li>Each answer's advantage is its reward relative to the others in its group:</li></ol>` +
-      `<div class="wt-formula">A<sub>k</sub> = <span class="frac"><span>r<sub>k</sub> − mean(r)</span><span>std(r)</span></span></div>` +
-      `<ol start="4"><li>The same advantage updates both the Proposer and the Actor, so neither can make up for the other's mistakes.</li></ol>` +
-      `<p class="wt-small">The next four steps show the trained MEA answering this same question.</p></div>`;
+    // GRPO training (Section 3.5 of the paper)
+    return head +
+      `<p class="wt-note">The untrained answer scored <b>${f3(ex.base.faith.score)}</b>. In training, that score is the reward.</p>` +
+      `<ul class="wt-steps3">` +
+      `<li>${icon("sample")}<span>Sample <i>K</i> answers per question.</span></li>` +
+      `<li>${icon("score")}<span>Reward each: faithfulness minus a tool-count penalty and, for images, a box-size penalty.</span></li>` +
+      `</ul><div class="wt-eq"><span class="tex" data-tex="\\hat A_k = \\frac{R_k - \\operatorname{mean}(R)}{\\operatorname{std}(R)}"></span></div>` +
+      `<ul class="wt-steps3"><li>${icon("update")}<span>Update the Proposer and the Actor with the same advantage.</span></li></ul>` +
+      `<p class="wt-small">Next: the trained MEA on the same question.</p>`;
+  }
+
+  function renderTex(root, tries = 0) {
+    const nodes = root.querySelectorAll(".tex[data-tex]");
+    if (!nodes.length) return;
+    if (!window.katex) { if (tries < 20) setTimeout(() => renderTex(root, tries + 1), 250); else nodes.forEach(e => { e.textContent = e.dataset.tex; }); return; }
+    nodes.forEach(e => { try { window.katex.render(e.dataset.tex, e, { throwOnError: false }); } catch { e.textContent = e.dataset.tex; } });
   }
 
   /* ----- one walkthrough ----- */
   function build(root) {
     const ex = DATA && DATA[root.dataset.example];
     if (!ex) { root.innerHTML = `<p class="wt-missing">The walkthrough data did not load (static/walkthrough/data.js).</p>`; return; }
-    let k = 0;
-    const groups = Object.keys(GROUPS).map(g => {
-      const nodes = STEPS.map((s, i) => s.group === g ? `<button type="button" data-i="${i}" title="Step ${i + 1}: ${esc(s.label)}">${esc(s.label)}</button>` : "").join("");
-      return `<div class="wt-group g-${g}"><span>${GROUPS[g]}</span><div class="wt-nodes">${nodes}</div></div>`;
-    }).join("");
-    root.innerHTML =
-      `<div class="wt-lane">${groups}</div>` +
+    let k = 0, lastInput = "";
+    const lane = Object.keys(GROUPS).map(g => `<div class="wt-group g-${g}"><span>${GROUPS[g]}</span><div class="wt-nodes">${STEPS.map((s, i) => s.group === g
+      ? `<button type="button" data-i="${i}" title="Step ${i + 1}: ${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span></button>` : "").join("")}</div></div>`).join("");
+    root.innerHTML = `<div class="wt-lane">${lane}</div>` +
       `<div class="wt-body"><div class="wt-input"><p class="wt-panel-title"></p><div class="wt-input-body"></div><p class="wt-caption"></p></div><div class="wt-stage" aria-live="polite"></div></div>` +
       `<div class="wt-controls"><span class="count"></span><button type="button" class="back">← Back</button><button type="button" class="next">Next →</button><button type="button" class="restart" aria-label="Start over">↺</button></div>`;
     const nodes = [...root.querySelectorAll(".wt-nodes button")].sort((a, b) => a.dataset.i - b.dataset.i);
     const stage = root.querySelector(".wt-stage"), inBody = root.querySelector(".wt-input-body");
     const inTitle = root.querySelector(".wt-panel-title"), inCap = root.querySelector(".wt-caption");
     const [back, next, restart] = root.querySelectorAll(".wt-controls button"), count = root.querySelector(".count");
-    let lastInput = "";
 
     const animate = () => requestAnimationFrame(() => requestAnimationFrame(() => {
       stage.querySelectorAll(".bar[data-w]").forEach(b => { b.style.width = b.dataset.w + "%"; });
       stage.querySelectorAll(".fill[data-to]").forEach(el => {
         const to = parseFloat(el.dataset.to), from = parseFloat(el.style.width);
-        const val = el.closest(".wt-prob-row").querySelector(".val"), target = parseFloat(val.dataset.val);
+        const val = el.closest(".wt-prob-row").querySelector(".val"), target = parseFloat(val.dataset.val), start = from / 100;
         setTimeout(() => {
           el.style.width = to + "%";
-          const t0 = performance.now(), start = from / 100;
+          const t0 = performance.now();
           const tick = now => {
-            const p = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - p, 3);
-            val.textContent = f3(start + (target - start) * e);
+            const p = Math.min(1, (now - t0) / 900);
+            val.textContent = f3(start + (target - start) * (1 - Math.pow(1 - p, 3)));
             if (p < 1) requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
@@ -610,15 +563,16 @@
 
     const show = i => {
       k = Math.max(0, Math.min(STEPS.length - 1, i));
-      const step = STEPS[k], st = inputState(ex, step);
-      const key = `${st.mode}|${st.run}`;
+      const step = STEPS[k], st = inputState(ex, step), key = `${st.mode}|${st.run}`;
       if (key !== lastInput) { inBody.innerHTML = inputHTML(ex, st.mode, st.run); lastInput = key; }
       inTitle.innerHTML = `<span>Input</span><em>${esc(st.title)}</em>`;
       inCap.innerHTML = st.caption;
       stage.innerHTML = `<div class="wt-enter">${stageHTML(ex, k)}</div>`;
+      stage.querySelectorAll(".wt-more-btn").forEach(b => b.addEventListener("click", () => { b.previousElementSibling.hidden = false; b.remove(); }));
+      renderTex(stage);
       nodes.forEach((n, j) => { n.classList.toggle("done", j < k); if (j === k) n.setAttribute("aria-current", "step"); else n.removeAttribute("aria-current"); });
       back.disabled = k === 0; next.disabled = k === STEPS.length - 1;
-      count.textContent = `Step ${k + 1} of ${STEPS.length}`;
+      count.textContent = `${k + 1} / ${STEPS.length}`;
       animate();
     };
 
@@ -627,113 +581,20 @@
     restart.addEventListener("click", () => show(0));
     nodes.forEach((n, j) => n.addEventListener("click", () => show(j)));
     root.addEventListener("keydown", e => {
+      if (e.target.closest("summary")) return;
       if (e.key === "ArrowRight") { e.preventDefault(); show(k + 1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); show(k - 1); }
     });
+    root.closest("details")?.addEventListener("toggle", e => { if (e.target.open) show(k); });
     show(0);
   }
   document.querySelectorAll(".wt").forEach(build);
 })();
 
-/* ---------- Step-through video (the animation in the collapsible block) ----------
-   Each .stepper holds a <video> and an <ol class="steps">. Each <li data-t="…"> is one stage: the video
-   plays until data-t seconds and pauses there ("end" means the last frame). Without JavaScript the
-   video keeps its native controls and the list shows below it. */
-(() => {
-  document.querySelectorAll(".stepper").forEach(root => {
-    const video = root.querySelector("video");
-    const items = [...root.querySelectorAll(".steps > li")];
-    if (!video || !items.length) return;
-
-    let stops = [];          // pause times in seconds, filled once the duration is known
-    let k = 0;               // index of the stage on screen
-    let target = null;       // time at which a running playback should pause
-    let raf = 0;
-
-    const panel = document.createElement("div");
-    panel.className = "step-panel";
-    panel.innerHTML = `
-      <div class="step-bar">${items.map((_, i) => `<button type="button" aria-label="Go to step ${i + 1}"></button>`).join("")}</div>
-      <div class="step-row">
-        <p class="step-text" aria-live="polite"></p>
-        <div class="step-buttons">
-          <button type="button" class="back">← Back</button>
-          <button type="button" class="next">Next →</button>
-          <button type="button" class="restart" aria-label="Start over">↺</button>
-        </div>
-      </div>`;
-    root.append(panel);
-    const ticks = [...panel.querySelectorAll(".step-bar button")];
-    const text = panel.querySelector(".step-text");
-    const [back, next, restart] = panel.querySelectorAll(".step-buttons button");
-
-    const render = () => {
-      text.innerHTML = `<span class="step-count">Step ${k + 1} of ${items.length}</span>${items[k].innerHTML}`;
-      ticks.forEach((t, i) => {
-        t.classList.toggle("done", i < k);
-        if (i === k) t.setAttribute("aria-current", "step"); else t.removeAttribute("aria-current");
-      });
-      back.disabled = k === 0;
-      next.disabled = k === items.length - 1;
-    };
-
-    const stop = () => { cancelAnimationFrame(raf); target = null; video.pause(); };
-
-    // Poll on every animation frame so the pause lands within a frame of the target.
-    const watch = () => {
-      if (target != null && video.currentTime >= target - 0.02) {
-        video.pause();
-        video.currentTime = target;
-        target = null;
-        return;
-      }
-      raf = requestAnimationFrame(watch);
-    };
-
-    // Play forward from the current frame to stage i.
-    const playTo = i => {
-      k = i; render();
-      target = stops[i];
-      if (video.currentTime >= target) { video.currentTime = target; target = null; return; }
-      cancelAnimationFrame(raf);
-      video.play().then(() => { raf = requestAnimationFrame(watch); }).catch(() => { video.currentTime = target; target = null; });
-    };
-
-    // Jump straight to the finished frame of stage i, with no animation.
-    const jumpTo = i => { stop(); k = i; render(); video.currentTime = stops[i]; };
-
-    const go = d => {
-      const i = Math.min(items.length - 1, Math.max(0, k + d));
-      if (d > 0 && i !== k) playTo(i); else jumpTo(i);
-    };
-
-    const init = () => {
-      const end = Math.max(0, video.duration - 0.05);
-      stops = items.map(li => li.dataset.t === "end" ? end : Math.min(end, parseFloat(li.dataset.t)));
-      video.removeAttribute("controls");
-      root.classList.add("ready");
-      jumpTo(0);
-    };
-    if (video.readyState >= 1) init(); else video.addEventListener("loadedmetadata", init, { once: true });
-
-    video.addEventListener("ended", () => { target = null; });
-    video.addEventListener("click", () => go(1));
-    next.addEventListener("click", () => go(1));
-    back.addEventListener("click", () => go(-1));
-    restart.addEventListener("click", () => jumpTo(0));
-    ticks.forEach((t, i) => t.addEventListener("click", () => (i === k + 1 ? playTo(i) : jumpTo(i))));
-    root.addEventListener("keydown", e => {
-      if (e.target.closest(".step-bar")) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
-    });
-  });
-})();
-
 /* ---------- Bar charts (Figures 1-4) ---------- */
 (function() {
   const FIG1 = {
-    maxH:130, barW:8, barGap:1, groupGap:10, scale:1.0, showVals:false, valDigits:3,
+    maxH:130, barW:7, barGap:1, groupGap:10, scale:1.0, showVals:false, valDigits:3,
     legend:[
       {label:'Base Agent',       color:'#4C72B0'},
       {label:'GPT-5.4',          color:'#DD8452'},
