@@ -1,703 +1,382 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MEA: A Reward-Driven Multi-Agent System for Faithful Model Explanations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+<title>MEA · A Reward-Driven Multi-Agent System for Faithful Model Explanations</title>
+<meta name="description" content="MEA is a two-agent system, trained with faithfulness rewards, that answers questions about a model's predictions across tabular, text and vision data.">
+<meta property="og:title" content="MEA · A Reward-Driven Multi-Agent System for Faithful Model Explanations">
+<meta property="og:description" content="MEA is a two-agent system, trained with faithfulness rewards, that answers questions about a model's predictions across tabular, text and vision data.">
+<meta property="og:type" content="website">
+<link rel="icon" href="theme/aikyam-logo.jpg">
 
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<!-- Theme: keep as is -->
+<link rel="stylesheet" href="theme/theme.css">
+<script defer src="theme/theme.js"></script>
 
-    :root {
-      --ink:      #1c1c1e;
-      --ink2:     #3a3a3c;
-      --muted:    #636366;
-      --faint:    #aeaeb2;
-      --border:   #e5e5ea;
-      --surface:  #f5f5f7;
-      --white:    #ffffff;
-      --max:      940px;
+<!-- Page-specific styles: the bar charts and the step-through walkthrough. The theme itself stays untouched. -->
+<style>
+  /* bar charts (Figures 1-4), drawn by the script at the end of the page */
+  .mc-wrap { font-family: var(--sans); }
+  .mc-cols { display: flex; }
+  .mc-col { flex: 1; min-width: 0; padding: 0 .6rem; }
+  .mc-col:not(:last-child) { border-right: 1px solid var(--hair); }
+  .mc-col-title { text-align: center; font: 600 11.5px/1 var(--sans); color: var(--ink-2); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--hair); letter-spacing: .07em; text-transform: uppercase; }
+  .mc-groups { display: flex; align-items: flex-end; justify-content: center; }
+  .mc-group { display: flex; flex-direction: column; align-items: center; }
+  .mc-bars { display: flex; align-items: flex-end; }
+  .mc-bar-wrap { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .mc-bar-val { font-size: 9.5px; font-weight: 600; margin-bottom: 2px; line-height: 1; }
+  .mc-bar { border-radius: 2px 2px 0 0; flex-shrink: 0; }
+  .mc-floor { height: 1.5px; background: var(--rule); margin-bottom: 4px; width: 100%; }
+  .mc-glabel { font-size: 11px; color: var(--ink-3); text-align: center; line-height: 1.3; margin-top: 1px; }
+  .mc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 14px; }
+  .mc-legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); }
+  .mc-legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  @media (max-width: 640px) { .mc-cols { flex-direction: column; gap: 22px; } .mc-col:not(:last-child) { border-right: 0; } }
 
-      /* single accent — warm amber-gold, used sparingly */
-      --hi:       #b45309;
-      --hi-light: #fef3c7;
-    }
+  /* question taxonomy table: text columns read left to right */
+  table.qtable td, table.qtable th { text-align: left; }
+  table.qtable tr.qcat th { padding-top: 18px; font-weight: 600; color: var(--ink); border-bottom-color: var(--rule); }
+  table.qtable td:first-child { white-space: nowrap; color: var(--ink-3); }
 
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: 'Inter', -apple-system, sans-serif;
-      color: var(--ink);
-      background: var(--white);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
+  /* step-through walkthrough: a paused video that plays one stage per click */
+  .stepper { outline: none; }
+  .stepper video { width: 100%; border: 1px solid var(--hair); background: #fff; cursor: pointer; }
+  .stepper .steps { margin: 16px 0 0; font: 400 14px/1.5 var(--sans); }
+  .stepper.ready .steps { display: none; }
+  .step-panel { display: none; margin-top: 14px; }
+  .stepper.ready .step-panel { display: block; }
+  .step-bar { display: flex; gap: 4px; margin-bottom: 14px; }
+  .step-bar button { flex: 1; height: 22px; border: 0; padding: 0; background: none; position: relative; }
+  .step-bar button::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--hair); transition: background .2s; }
+  .step-bar button.done::before { background: var(--ink-3); }
+  .step-bar button[aria-current]::before { background: var(--accent); }
+  .step-bar button:hover::before { background: var(--rule); }
+  .step-bar button[aria-current]:hover::before { background: var(--accent); }
+  .step-row { display: flex; gap: 18px; align-items: flex-start; }
+  .step-text { flex: 1; min-width: 0; min-height: 6.2em; font: 400 15px/1.55 var(--sans); color: var(--ink-2); }
+  .step-text .step-count { display: block; font: 500 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
+  .step-text b { color: var(--ink); }
+  .step-buttons { display: flex; gap: 8px; flex-shrink: 0; }
+  .step-buttons button { border: 1px solid var(--rule); background: var(--bg); border-radius: 5px; padding: 8px 14px; font: 500 13px/1 var(--sans); color: var(--ink-2); }
+  .step-buttons button:hover:not(:disabled) { border-color: var(--ink-3); }
+  .step-buttons button.next { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .step-buttons button.next:hover:not(:disabled) { background: var(--ink-2); }
+  .step-buttons button:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 640px) { .step-row { flex-direction: column; } }
 
-    /* ── Nav ── */
-    .nav {
-      position: sticky; top: 0; z-index: 99;
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav-inner {
-      max-width: var(--max); margin: 0 auto;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 1.5rem; height: 50px;
-    }
-    .nav-logo { font-weight: 700; font-size: 0.95rem; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
-    .nav-links { display: flex; gap: 1.4rem; }
-    .nav-links a { font-size: 0.84rem; color: var(--muted); text-decoration: none; font-weight: 500; transition: color 0.12s; }
-    .nav-links a:hover { color: var(--ink); }
-    @media (max-width: 600px) { .nav-links { display: none; } }
+  /* interactive walkthrough built from the saved runs (static/walkthrough/data.js) */
+  .wt { --base: #8b9196; --mea: var(--accent); --hl: #fdebd3; font-family: var(--sans); outline: none; }
+  .wt-lane { display: flex; gap: 10px; align-items: flex-end; margin: 4px 0 18px; }
+  .wt-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .wt-group.g-base, .wt-group.g-mea { flex: 4; }
+  .wt-group.g-input, .wt-group.g-train { flex: 1.1; }
+  .wt-group > span { font: 500 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wt-group.g-mea > span { color: var(--mea); }
+  .wt-nodes { display: flex; gap: 4px; }
+  .wt-nodes button { flex: 1; min-width: 0; border: 1px solid var(--hair); background: var(--bg); border-radius: 4px; padding: 6px 4px; font: 500 12px/1.2 var(--sans); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .2s, color .2s, border-color .2s; }
+  .wt-nodes button:hover { border-color: var(--rule); color: var(--ink); }
+  .wt-nodes button.done { background: var(--surface-2); color: var(--ink-2); }
+  .wt-nodes button[aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .g-mea .wt-nodes button[aria-current] { background: var(--mea); border-color: var(--mea); }
 
-    /* ── Hero ── */
-    .hero {
-      background: linear-gradient(160deg, #1c1c1e 0%, #2c2c2e 100%);
-      padding: 5rem 1.5rem 4rem;
-      text-align: center;
-      color: #fff;
-    }
-    .venue-pill {
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.18);
-      color: rgba(255,255,255,0.8);
-      font-size: 0.75rem; font-weight: 600;
-      letter-spacing: 0.07em; text-transform: uppercase;
-      padding: 0.25rem 0.9rem; border-radius: 999px;
-      margin-bottom: 1.75rem;
-    }
-    .paper-title {
-      font-size: clamp(1.55rem, 3.2vw, 2.3rem);
-      font-weight: 700; line-height: 1.22;
-      max-width: 800px; margin: 0 auto 1.4rem;
-      letter-spacing: -0.02em;
-    }
-    .paper-title .mea { color: #fbbf24; }
-    .authors { font-size: 0.98rem; color: rgba(255,255,255,0.65); margin-bottom: 0.3rem; }
-    .affil   { font-size: 0.85rem; color: rgba(255,255,255,0.45); margin-bottom: 2.2rem; }
+  .wt-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px; align-items: start; }
+  .wt-panel-title { font: 500 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px; display: flex; justify-content: space-between; gap: 8px; }
+  .wt-panel-title em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--ink-2); font-weight: 500; }
+  .wt-input { border: 1px solid var(--hair); border-radius: 6px; padding: 14px; background: var(--surface); }
+  .wt-stage { min-width: 0; }
 
-    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      padding: 0.5rem 1.15rem; border-radius: 7px;
-      font-size: 0.875rem; font-weight: 500;
-      text-decoration: none; transition: opacity 0.14s;
-    }
-    .btn:hover { opacity: 0.82; }
-    .btn-ghost {
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.2);
-      color: #fff;
-    }
-    .btn-solid { background: #fff; color: var(--ink); }
-    .btn-amber { background: #fbbf24; color: #1c1c1e; font-weight: 600; }
+  .wt-feats { width: 100%; font: 400 12px/1.2 var(--sans); font-variant-numeric: tabular-nums; border-collapse: collapse; }
+  .wt-feats td { padding: 2.5px 4px; border: 0; text-align: left; transition: background .3s; }
+  .wt-feats td:last-child { text-align: right; white-space: nowrap; }
+  .wt-feats tr.on td { background: var(--hl); color: var(--ink); font-weight: 600; }
+  .wt-feats s { color: var(--ink-3); font-weight: 400; margin-right: 4px; }
+  .wt-text { font: 400 15px/1.65 var(--serif); color: var(--ink); margin: 0; }
+  .wt-text mark { box-shadow: none; background: var(--hl); font-weight: 600; border-radius: 2px; padding: 0 1px; transition: background .3s; }
+  .wt-text del { color: var(--ink-3); background: #ececec; text-decoration-thickness: 1.5px; border-radius: 2px; padding: 0 1px; }
+  .wt-img { position: relative; width: 100%; max-width: 320px; margin: 0 auto; }
+  .wt-img img { width: 100%; border-radius: 3px; image-rendering: auto; }
+  .wt-box { position: absolute; border: 2.5px solid var(--mea); box-shadow: 0 0 0 1px rgba(255,255,255,.7); border-radius: 2px; pointer-events: none; transition: all .35s; }
+  .wt-box.base { border-color: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
+  .wt-box.dashed { border-style: dashed; }
+  .wt-box b { position: absolute; left: -2px; top: -18px; font: 600 10px/1 var(--sans); background: rgba(0,0,0,.7); color: #fff; padding: 3px 4px; border-radius: 2px; white-space: nowrap; }
+  .wt-caption { font-size: 12.5px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.45; }
 
-    /* ── Sections ── */
-    .sec { padding: 3.75rem 1.5rem; }
-    .sec.alt { background: var(--surface); }
-    .w { max-width: var(--max); margin: 0 auto; }
+  .wt-kicker { font: 500 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; }
+  .wt-kicker.mea { color: var(--mea); }
+  .wt-title { font: 600 21px/1.25 var(--serif); color: var(--ink); margin: 0 0 8px; }
+  .wt-note { font: 400 15px/1.55 var(--sans); color: var(--ink-2); margin: 0 0 16px; }
+  .wt-enter > * { animation: wt-in .45s ease both; }
+  .wt-enter > *:nth-child(2) { animation-delay: .05s; } .wt-enter > *:nth-child(3) { animation-delay: .12s; }
+  .wt-enter > *:nth-child(4) { animation-delay: .2s; } .wt-enter > *:nth-child(n+5) { animation-delay: .28s; }
+  @keyframes wt-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .wt-enter > * { animation: none; } .wt * { transition: none !important; } }
 
-    .sec-head {
-      display: flex; align-items: baseline; gap: 0.9rem;
-      margin-bottom: 1.75rem;
-    }
-    .sec-head h2 {
-      font-size: 1.35rem; font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .sec-head .sec-line {
-      flex: 1; height: 1px; background: var(--border);
-    }
+  .wt-card { border: 1px solid var(--hair); border-radius: 6px; padding: 12px 14px; margin: 0 0 12px; background: var(--bg); }
+  .wt-card h4 { font: 600 13px/1.3 var(--sans); color: var(--ink); margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .wt-card h4 small { font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+  .wt-card p { font-size: 13px; line-height: 1.5; margin: 0 0 6px; }
+  .wt-card p:last-child { margin: 0; }
+  .wt-quote { font: italic 400 14.5px/1.55 var(--serif); color: var(--ink-2); border-left: 2px solid var(--rule); padding: 2px 0 2px 12px; margin: 0 0 12px; }
+  .wt-small { font-size: 12.5px; color: var(--ink-3); line-height: 1.5; }
+  .wt-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
+  .wt-chip { font: 500 12px/1 var(--sans); padding: 5px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+  .wt-chip.strong { background: var(--ink); color: #fff; }
+  .wt-chip.task { background: #eef1f6; color: #3e5370; }
+  .wt-chip.hl { background: var(--hl); color: var(--ink); }
+  .wt-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0 0 12px; }
+  .wt-tools .wt-card { margin: 0; }
+  .wt-rank { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(36px, 1fr) auto; gap: 3px 8px; align-items: center; font: 400 12px/1.25 var(--sans); font-variant-numeric: tabular-nums; }
+  .wt-rank .n { color: var(--ink); line-height: 1.2; }
+  .wt-rank .bar { height: 7px; border-radius: 2px; background: var(--ink-3); width: 0; transition: width .6s ease; }
+  .wt-rank .bar.neg { background: #9db6d6; }
+  .wt-rank .v { color: var(--ink-3); text-align: right; }
+  .wt-tools figure { margin: 0; }
+  .wt-tools figcaption { margin-top: 6px; font-size: 12px; }
 
-    p { color: var(--muted); font-size: 0.93rem; line-height: 1.72; }
+  .wt-prob { margin: 4px 0 14px; }
+  .wt-prob-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 46px; gap: 10px; align-items: center; font: 400 12.5px/1.2 var(--sans); margin: 0 0 7px; font-variant-numeric: tabular-nums; }
+  .wt-prob-row .track { position: relative; height: 12px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+  .wt-prob-row .fill { position: relative; height: 100%; background: var(--ink-3); border-radius: 3px; transition: width .9s cubic-bezier(.3,.7,.3,1); }
+  .wt-prob-row .ghost { position: absolute; left: 0; top: 0; bottom: 0; border: 1.5px dashed var(--ink-3); border-radius: 3px; opacity: .7; }
+  .wt-prob-legend { font-size: 12px; color: var(--ink-3); margin: -2px 0 12px 102px; }
+  .wt-prob-row .val { text-align: right; color: var(--ink); font-weight: 600; }
+  .wt-score { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 6px; background: var(--surface); margin: 0 0 12px; }
+  .wt-score b { font: 600 28px/1 var(--serif); color: var(--ink); }
+  .wt-score.mea b { color: var(--mea); }
+  .wt-score span { font-size: 13px; color: var(--ink-3); }
+  .wt-verdict { font: 500 13px/1.4 var(--sans); margin: 0 0 12px; }
+  .wt-verdict .flip { color: #1f7a3d; } .wt-verdict .same { color: #a14a1b; }
+  .wt-compare .fill.base { background: var(--base); } .wt-compare .fill.mea { background: var(--mea); }
+  .wt-train ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+  .wt-train li { margin: 0 0 6px; }
+  .wt-formula { font: italic 400 16px/1 var(--serif); text-align: center; margin: 8px 0 14px; color: var(--ink); }
+  .wt-formula .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 4px; }
+  .wt-formula .frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 4px 3px; }
+  .wt-formula .frac > span:last-child { padding-top: 3px; }
 
-    /* ── Multi-condition bar charts (Figs 1–3) ── */
-    .mc-wrap { margin-bottom: 0; }
-    .mc-cols { display: flex; }
-    .mc-col { flex: 1; min-width: 0; padding: 0 0.6rem; }
-    .mc-col:not(:last-child) { border-right: 1px solid var(--border); }
-    .mc-col-title { text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--ink2); margin-bottom: 0.6rem; text-transform: uppercase; letter-spacing: 0.07em; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
-    .mc-groups { display: flex; align-items: flex-end; justify-content: center; }
-    .mc-group { display: flex; flex-direction: column; align-items: center; }
-    .mc-bars { display: flex; align-items: flex-end; }
-    .mc-bar-wrap { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-    .mc-bar-val { font-size: 0.55rem; font-weight: 700; margin-bottom: 2px; line-height: 1; }
-    .mc-bar { border-radius: 2px 2px 0 0; flex-shrink: 0; }
-    .mc-floor { height: 2px; background: var(--border); margin-bottom: 4px; width: 100%; }
-    .mc-glabel { font-size: 0.62rem; color: var(--muted); text-align: center; line-height: 1.3; margin-top: 1px; }
-    .mc-bar-xlabel { font-size: 0.55rem; color: var(--muted); white-space: nowrap; margin-top: 3px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: right; line-height: 1; }
-    .mc-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.85rem; justify-content: center; margin-top: 0.85rem; }
-    .mc-legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.67rem; color: var(--ink2); }
-    .mc-legend-swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+  .wt-controls { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+  .wt-controls .count { margin-right: auto; align-self: center; font: 500 12px/1 var(--sans); color: var(--ink-3); }
+  .wt-controls button { border: 1px solid var(--rule); background: var(--bg); border-radius: 5px; padding: 8px 14px; font: 500 13px/1 var(--sans); color: var(--ink-2); }
+  .wt-controls button:hover:not(:disabled) { border-color: var(--ink-3); }
+  .wt-controls button.next { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .wt-controls button:disabled { opacity: .4; cursor: default; }
+  .wt-video { margin-top: 8px; }
+  .wt-video summary { cursor: pointer; font: 500 13px/1.4 var(--sans); color: var(--ink-3); padding: 6px 0; }
+  .wt-video[open] summary { margin-bottom: 10px; }
+  .wt-missing { font: 400 14px/1.5 var(--sans); color: var(--ink-3); }
 
-    /* ── Abstract ── */
-    .abstract-text {
-      font-size: 0.97rem;
-      line-height: 1.82;
-      color: var(--ink2);
-      padding-left: 1.2rem;
-      border-left: 3px solid var(--border);
-    }
-
-    /* ── Stats ── */
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 0;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      margin-top: 2.25rem;
-    }
-    @media (max-width: 700px) { .stats-row { grid-template-columns: repeat(3,1fr); } }
-    .stat {
-      padding: 1.1rem 0.75rem; text-align: center;
-      border-right: 1px solid var(--border);
-      background: var(--white);
-    }
-    .stat:last-child { border-right: none; }
-    .stat-n { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
-    .stat-l { font-size: 0.74rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.35; }
-
-    /* ── Method ── */
-    .agent-row {
-      display: grid; grid-template-columns: 1fr 1fr;
-      gap: 1.1rem; margin: 1.75rem 0 1.25rem;
-    }
-    @media (max-width: 620px) { .agent-row { grid-template-columns: 1fr; } }
-    .agent-card {
-      background: var(--white);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.3rem 1.4rem;
-    }
-    .agent-head {
-      display: flex; align-items: center; gap: 0.7rem;
-      margin-bottom: 0.9rem;
-    }
-    .agent-icon {
-      width: 2rem; height: 2rem;
-      border-radius: 7px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.85rem;
-      flex-shrink: 0;
-    }
-    .icon-amber { background: var(--hi-light); color: var(--hi); }
-    .icon-slate { background: #e2e8f0; color: #475569; }
-    .agent-card h3 { font-size: 1rem; font-weight: 600; }
-    .agent-card ul {
-      list-style: none; padding: 0;
-      display: flex; flex-direction: column; gap: 0.45rem;
-    }
-    .agent-card li {
-      display: flex; gap: 0.5rem;
-      font-size: 0.88rem; color: var(--muted); line-height: 1.5;
-    }
-    .agent-card li::before {
-      content: '—'; color: var(--faint); flex-shrink: 0; margin-top: 0.05rem;
-    }
-
-    .train-card {
-      background: var(--white);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.3rem 1.4rem;
-    }
-    .train-head {
-      display: flex; align-items: center; gap: 0.6rem;
-      margin-bottom: 0.75rem;
-    }
-    .train-head i { color: var(--hi); }
-    .train-head h3 { font-size: 1rem; font-weight: 600; }
-
-    /* ── Figure ── */
-    .fig { margin-bottom: 2rem; }
-    .fig img {
-      width: 100%; border-radius: 8px;
-      border: 1px solid var(--border);
-      display: block;
-    }
-    .fig-cap {
-      margin-top: 0.7rem;
-      font-size: 0.82rem; color: var(--muted); line-height: 1.55;
-    }
-    .fig-cap strong { color: var(--ink2); }
-
-    /* ── Q taxonomy ── */
-    .q-section { margin-bottom: 2rem; }
-    .q-label {
-      font-size: 0.75rem; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.07em;
-      color: var(--muted);
-      display: flex; align-items: center; gap: 0.6rem;
-      margin-bottom: 0.85rem;
-    }
-    .q-label::after { content:''; flex:1; height:1px; background:var(--border); }
-    .q-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-      gap: 0.7rem;
-    }
-    .q-card {
-      background: var(--white); border: 1px solid var(--border);
-      border-radius: 8px; padding: 0.9rem 1rem;
-    }
-    .q-id {
-      font-size: 0.7rem; font-weight: 700;
-      letter-spacing: 0.05em; text-transform: uppercase;
-      margin-bottom: 0.35rem;
-    }
-    .q-id.attr  { color: #6d28d9; }
-    .q-id.cf    { color: #0369a1; }
-    .q-id.spur  { color: #b45309; }
-    .q-card h4  { font-size: 0.87rem; font-weight: 600; margin-bottom: 0.2rem; color: var(--ink); }
-    .q-card p   { font-size: 0.79rem; color: var(--muted); line-height: 1.45; }
-
-    /* ── Benchmark ── */
-    .bench-mods {
-      display: flex; gap: 0.9rem; margin-bottom: 1.25rem; flex-wrap: wrap;
-    }
-    .bench-mod {
-      display: flex; align-items: center; gap: 0.5rem;
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 0.55rem 1rem; background: var(--white);
-      font-size: 0.87rem; font-weight: 600; color: var(--ink2);
-    }
-    .bench-mod i { font-size: 0.82rem; }
-    .bench-mod.tab i { color: #15803d; }
-    .bench-mod.txt i { color: #1d4ed8; }
-    .bench-mod.vis i { color: #7e22ce; }
-
-    .bench-pills {
-      display: flex; flex-wrap: wrap; gap: 0.5rem;
-      padding: 0.9rem 1rem;
-      border: 1px solid var(--border); border-radius: 8px;
-      background: var(--white);
-    }
-    .pill {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 999px; padding: 0.22rem 0.7rem;
-      font-size: 0.8rem; color: var(--ink2);
-    }
-    .pill strong { color: var(--ink); }
-
-    /* ── Results ── */
-    .rq { margin-bottom: 2.5rem; }
-    .rq-title {
-      font-size: 0.99rem; font-weight: 600;
-      margin-bottom: 0.5rem; color: var(--ink);
-    }
-    .rq-title .rq-num {
-      font-size: 0.73rem; font-weight: 700; letter-spacing: 0.05em;
-      text-transform: uppercase; color: var(--muted);
-      margin-right: 0.4rem;
-    }
-    em.hi { color: var(--hi); font-style: normal; font-weight: 600; }
-
-    /* ── OOD bar chart ── */
-    .ood-chart {
-      display: flex; justify-content: center; gap: 3.5rem;
-      align-items: flex-end; margin: 1.5rem 0 0.5rem;
-      padding: 1.25rem 1.5rem 0;
-    }
-    .ood-group { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
-    .ood-bars-row {
-      display: flex; gap: 0.55rem; align-items: flex-end;
-      height: 160px; padding-bottom: 0;
-    }
-    .ood-bar-col { display: flex; flex-direction: column; align-items: center; gap: 5px; justify-content: flex-end; }
-    .ood-bar {
-      width: 38px; border-radius: 4px 4px 0 0;
-    }
-    .ood-bar.base { background: #94a3b8; }
-    .ood-bar.mea  { background: var(--hi); }
-    .ood-val { font-size: 0.72rem; font-weight: 700; color: var(--ink2); }
-    .ood-val.mea { color: var(--hi); }
-    .ood-blabel { font-size: 0.7rem; color: var(--muted); margin-top: 6px; }
-    .ood-sep { width: 1px; height: 160px; background: var(--border); align-self: flex-end; }
-    .ood-modlabel { font-size: 0.83rem; font-weight: 600; color: var(--ink2); margin-top: 0.45rem; }
-    .ood-sublabel { font-size: 0.72rem; color: var(--muted); }
-    .ood-baseline-line {
-      width: 100%; height: 1px; background: var(--border); margin-top: 0;
-    }
-    .ood-chart-wrap {
-      border: 1px solid var(--border); border-radius: 10px;
-      padding: 1.25rem 1.5rem 1rem;
-      background: var(--white); margin-bottom: 1.5rem;
-    }
-    .ood-legend {
-      display: flex; justify-content: center; gap: 1.5rem;
-      margin-top: 0.4rem; font-size: 0.78rem; color: var(--muted);
-    }
-    .ood-legend-dot {
-      display: inline-block; width: 10px; height: 10px;
-      border-radius: 2px; margin-right: 0.3rem; vertical-align: middle;
-    }
-    .ood-chart-floor {
-      width: 100%; height: 1px; background: var(--border);
-      margin-top: 8px; margin-bottom: 6px;
-    }
-
-    /* ── BibTeX ── */
-    .bib-wrap {
-      background: #1c1c1e; border-radius: 10px;
-      padding: 1.4rem 1.5rem; position: relative;
-      overflow-x: auto;
-    }
-    .bib-wrap pre { margin: 0; color: #d4d4d8; font-family: 'Courier New', monospace; font-size: 0.83rem; line-height: 1.7; }
-    .copy-btn {
-      position: absolute; top: 0.75rem; right: 0.75rem;
-      background: #3a3a3c; color: #a1a1aa;
-      border: none; border-radius: 6px;
-      padding: 0.25rem 0.7rem; font-size: 0.75rem;
-      cursor: pointer; font-family: 'Inter', sans-serif;
-      transition: background 0.12s;
-    }
-    .copy-btn:hover { background: #52525b; }
-
-    /* ── Footer ── */
-    .footer {
-      border-top: 1px solid var(--border);
-      padding: 1.75rem 1.5rem;
-      text-align: center; font-size: 0.82rem; color: var(--faint);
-    }
-    .footer a { color: var(--muted); text-decoration: none; }
-    .footer a:hover { text-decoration: underline; }
-  </style>
+  @media (max-width: 760px) {
+    .wt-body { grid-template-columns: minmax(0, 1fr); }
+    .wt-group > span { font-size: 9.5px; }
+    .wt-nodes button { font-size: 0; padding: 0; height: 10px; border-radius: 3px; }
+    .wt-lane { gap: 6px; }
+  }
+</style>
 </head>
 <body>
 
-<!-- Nav -->
-<nav class="nav">
-  <div class="nav-inner">
-    <a href="#" class="nav-logo">MEA</a>
-    <div class="nav-links">
-      <a href="#abstract">Abstract</a>
-      <a href="#method">Method</a>
-      <a href="#benchmark">Benchmark</a>
-      <a href="#results">Results</a>
-      <a href="#bibtex">BibTeX</a>
-    </div>
-  </div>
-</nav>
-
-<!-- Hero -->
-<header class="hero">
-  <h1 class="paper-title">
-    <span class="mea">MEA</span>: A Reward-Driven Multi-Agent System<br />for Faithful Model Explanations
-  </h1>
-  <p class="authors">Yuyang Cheng<sup>1</sup>, Raghav Kaushik Ravi<sup>2</sup>, Srivarshinee Sridhar<sup>2</sup>, Sriparna Saha<sup>3</sup>, Akash Ghosh<sup>3</sup>, Chirag Agarwal<sup>1</sup></p>
-  <p class="affil"><sup>1</sup>University of Virginia &nbsp;·&nbsp; <sup>2</sup>Vellore Institute of Technology &nbsp;·&nbsp; <sup>3</sup>Indian Institute of Technology, Patna</p>
-  <div class="btn-row">
-    <a href="https://arxiv.org/pdf/2610.02480" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Paper</a>
-    <a href="https://arxiv.org/abs/2610.02480" class="btn btn-ghost">arXiv</a>
-    <a href="https://github.com/AikyamLab/xai-agent" class="btn btn-solid"><i class="fa-brands fa-github"></i> Code</a>
-    <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark" class="btn btn-amber"><i class="fa-solid fa-database"></i> MEA-Bench</a>
-  </div>
+<!-- Masthead: keep as is -->
+<div class="stripe"></div>
+<header class="masthead">
+  <a class="brand" href="https://chirag-agarwall.github.io/">
+    <img src="theme/aikyam-logo.jpg" alt="">
+    <span><b>Aikyam Lab</b><small>ऐक्यम् — Oneness · University of Virginia</small></span>
+  </a>
 </header>
 
-<!-- Abstract -->
-<div id="abstract" class="sec alt">
-  <div class="w">
-    <div class="sec-head"><h2>Abstract</h2><div class="sec-line"></div></div>
-    <p class="abstract-text">
-      Recent years have seen the employment of a plethora of machine learning (ML) models in
-      high-stakes domains, but they remain largely opaque to the practitioners who act on their
-      predictions. While post-hoc explanation methods offer a lens into this model behavior,
-      wielding them effectively demands expertise most domain experts lack: navigating
-      high-dimensional outputs, selecting the best explanations, and synthesizing evidence across
-      disparate tools. To this end, we present <strong>MEA</strong>, a multi-agent framework that
-      removes the explanation knowledge barrier entirely: a <strong>Proposer</strong> agent selects
-      and configures explanation tools based on the question and modality, while an
-      <strong>Actor</strong> agent is optimized end-to-end against faithfulness, transforming the
-      outputs into natural language explanations grounded in model behavior across tabular, text,
-      and vision modalities. Further, we introduce diverse question types spanning feature
-      attribution, counterfactual reasoning, and spurious feature detection, each paired with a
-      perturbation-based faithfulness metric. We find that frontier LLMs systematically produce
-      unfaithful explanations. By optimizing against faithfulness rewards augmented with a
-      modality-adaptive penalty, MEA consistently outperforms post hoc explainers, agentic, and
-      closed-source baselines across six datasets, with reward-driven optimization yielding
-      faithfulness gains of <strong>+28%</strong> (tabular), <strong>+21%</strong> (text), and
-      <strong>+34%</strong> (vision) over the untrained backbone. More broadly, our findings suggest
-      that AI agents themselves can serve as a scalable, adaptable interface to ML explainability,
-      opening a path toward natural-language explainability that generalizes beyond the fixed,
-      single-purpose tools that have long defined the field.
-    </p>
-    <div class="stats-row">
-      <div class="stat"><div class="stat-n">+28%</div><div class="stat-l">Faithfulness gain<br>(tabular)</div></div>
-      <div class="stat"><div class="stat-n">+21%</div><div class="stat-l">Faithfulness gain<br>(text)</div></div>
-      <div class="stat"><div class="stat-n">+34%</div><div class="stat-l">Faithfulness gain<br>(vision)</div></div>
-      <div class="stat"><div class="stat-n">10</div><div class="stat-l">Question types<br>with metrics</div></div>
-      <div class="stat"><div class="stat-n">16.5K</div><div class="stat-l">Benchmark<br>instances</div></div>
-      <div class="stat"><div class="stat-n">12</div><div class="stat-l">Dataset–model<br>combinations</div></div>
+<main>
+  <section class="hero">
+    <h1>MEA: A Reward-Driven Multi-Agent System for Faithful Model Explanations</h1>
+    <p class="deck">A Proposer agent picks the explanation tools and an Actor agent turns their output into an answer. Both are trained end to end against perturbation-based faithfulness, across tabular, text and vision models.</p>
+    <p class="byline">Yuyang Cheng<sup>1</sup> · Raghav Kaushik Ravi<sup>2</sup> · Srivarshinee Sridhar<sup>2</sup> · Sriparna Saha<sup>3</sup> · Akash Ghosh<sup>3</sup> · <a href="https://chirag-agarwall.github.io/">Chirag Agarwal</a><sup>1</sup></p>
+    <p class="links"><sup>1</sup><a href="https://chirag-agarwall.github.io/">Aikyam Lab</a>, University of Virginia · <sup>2</sup>Vellore Institute of Technology · <sup>3</sup>Indian Institute of Technology Patna</p>
+    <p class="links"><a href="https://arxiv.org/pdf/2610.02480">Paper</a> · <a href="https://arxiv.org/abs/2610.02480">arXiv</a> · <a href="https://github.com/AikyamLab/xai-agent">Code</a> · <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark">MEA-Bench</a></p>
+    <figure class="wide">
+      <img src="static/images/pipeline.png" alt="The MEA pipeline: a question and an input go to the Proposer, which picks a strategy and tools; the Actor runs the tools and writes a structured explanation; a perturbation test scores its faithfulness, and the score trains both agents with GRPO.">
+      <figcaption><b>Overview of MEA.</b> The Proposer selects an explanation strategy from a multimodal toolkit; the Actor executes it and produces a structured explanation. Both agents are jointly trained via GRPO with perturbation-based faithfulness rewards.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="abstract">Abstract</h2>
+    <p>Recent years have seen the employment of a plethora of machine learning (ML) models in high-stakes domains, but they remain largely opaque to the practitioners who act on their predictions. While post-hoc explanation methods offer a lens into this model behavior, wielding them effectively demands expertise most domain experts lack: navigating high-dimensional outputs, selecting the best explanations, and synthesizing evidence across disparate tools. To this end, we present <b>MEA</b>, a multi-agent framework that removes the explanation knowledge barrier entirely: a <b>Proposer</b> agent selects and configures explanation tools based on the question and modality, while an <b>Actor</b> agent is optimized end-to-end against faithfulness, transforming the outputs into natural language explanations grounded in model behavior across tabular, text, and vision modalities.</p>
+    <p>Further, we introduce diverse question types spanning feature attribution, counterfactual reasoning, and spurious feature detection, each paired with a perturbation-based faithfulness metric. We find that frontier LLMs systematically produce unfaithful explanations. By optimizing against faithfulness rewards augmented with a modality-adaptive penalty, MEA consistently outperforms post hoc explainers, agentic, and closed-source baselines across six datasets, with reward-driven optimization yielding faithfulness gains of <mark>+51%</mark> (tabular), <mark>+20%</mark> (text), and <mark>+29%</mark> (vision) over the untrained backbone.</p>
+    <p>More broadly, our findings suggest that AI agents themselves can serve as a scalable, adaptable interface to ML explainability, opening a path toward natural-language explainability that generalizes beyond the fixed, single-purpose tools that have long defined the field.</p>
+  </section>
+
+  <section>
+    <h2 id="method">Method</h2>
+    <p>MEA splits explanation into two jobs. The first agent decides <i>how</i> to answer a question; the second carries the plan out and writes the answer in a form that can be tested.</p>
+
+    <h3 id="proposer">Proposer agent</h3>
+    <ul>
+      <li>Takes the question type, the input modality and the model's prediction as context.</li>
+      <li>Selects an explanation strategy: the tools, the reasoning mode (autonomous, tool-based or hybrid) and the subtasks.</li>
+      <li>Learns its strategy from faithfulness feedback, with no hand-crafted routing rules.</li>
+    </ul>
+
+    <h3 id="actor">Actor agent</h3>
+    <ul>
+      <li>Runs the selected XAI tools: LIME, SHAP, GradCAM, Integrated Gradients, SmoothGrad and others.</li>
+      <li>Converts raw attribution outputs into structured summaries.</li>
+      <li>Produces a grounded explanation: a bounding box for vision, a token span for text, a feature list for tabular data.</li>
+    </ul>
+
+    <h3 id="training">End-to-end training</h3>
+    <p>Both agents are fine-tuned jointly on Qwen3.6-35B-A3B with GRPO, using faithfulness scores as sparse rewards. For each question the policy samples <span class="tex" data-tex="K"></span> answers, scores each one, and normalizes the rewards within the group:</p>
+    <div class="eq">
+      <div class="tex" data-tex="A_k = \frac{r_k - \operatorname{mean}(r_1,\dots,r_K)}{\operatorname{std}(r_1,\dots,r_K)}"></div>
     </div>
-  </div>
-</div>
+    <p>A <b>modality-adaptive penalty</b> prevents reward hacking: a bounding-box size penalty for vision and an L1 tool-count penalty across all modalities. The same advantage signal flows to both agents, so a misaligned strategy cannot be silently compensated.</p>
+    <aside class="note">Penalty weights: <span class="tex" data-tex="\lambda_{\text{size}} = 0.3"></span> for the box size, <span class="tex" data-tex="\lambda_{\text{tool}} = 0.05"></span> for the tool count.</aside>
+  </section>
 
-<!-- Method -->
-<div id="method" class="sec">
-  <div class="w">
-    <div class="sec-head"><h2>Method</h2><div class="sec-line"></div></div>
-
-    <div class="fig">
-      <img src="static/images/pipeline.png" alt="MEA pipeline overview" />
-      <p class="fig-cap"><strong>Overview of MEA.</strong> The Proposer selects an explanation strategy from a multimodal toolkit; the Actor executes it and produces a structured explanation. Both agents are jointly trained via GRPO with perturbation-based faithfulness rewards.</p>
+  <section>
+    <h2 id="walkthrough" data-toc="Walkthrough">Walkthrough: one question, before and after training</h2>
+    <p>Each example follows one question through the untrained agents, then through the trained MEA. Every number, tool ranking, piece of reasoning and answer shown comes from the saved runs. Click <b>Next</b> to reveal the next step, use the arrow keys, or click a step in the bar to jump to it.</p>
+    <div class="tabs wide">
+      <div class="tab-panel" data-label="Tabular · Breast Cancer"><div class="wt" data-example="tabular" tabindex="0" aria-label="Tabular walkthrough"></div></div>
+      <div class="tab-panel" data-label="Text · IMDB review"><div class="wt" data-example="text" tabindex="0" aria-label="Text walkthrough"></div></div>
+      <div class="tab-panel" data-label="Vision · STL-10 image"><div class="wt" data-example="vision" tabindex="0" aria-label="Vision walkthrough"></div></div>
     </div>
-
-    <div class="agent-row">
-      <div class="agent-card">
-        <div class="agent-head">
-          <div class="agent-icon icon-amber"><i class="fa-solid fa-lightbulb"></i></div>
-          <h3>Proposer Agent</h3>
+    <details class="wide wt-video">
+      <summary>Watch the same tabular and vision examples as an animation</summary>
+      <div class="tabs">
+        <div class="tab-panel" data-label="Tabular · Breast Cancer">
+          <div class="stepper" tabindex="0" aria-label="Tabular walkthrough">
+            <video muted playsinline preload="auto" controls src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20tabular.mp4"></video>
+            <!-- Each li is one stage. data-t is the second at which the video pauses, after that stage has finished drawing. -->
+            <ol class="steps">
+              <li data-t="2.65"><b>The question.</b> A user asks which input features were most responsible for the prediction. The input is one Breast Cancer record, which a TabNN classifies as malignant.</li>
+              <li data-t="5.25"><b>The Proposer plans.</b> It chooses a hybrid approach: reasoning alone can give domain context about the dataset, but it cannot quantify how much each feature contributed to this one prediction.</li>
+              <li data-t="7.65"><b>Strategy and tools.</b> Strategy: hybrid, with Grounding, Reasoning, SHAP and LIME. The tools run against the model.</li>
+              <li data-t="10.25"><b>The Actor explains.</b> SHAP ranks smoothness error and mean smoothness highest; LIME ranks mean concavity and worst radius. The Actor merges them into a list of responsible features.</li>
+              <li data-t="14.15"><b>Faithfulness check.</b> The listed features are masked with their mean values and the model is asked again. The malignant probability falls only from 0.884 to 0.776 and the class stays the same: <b>faithfulness 0.108</b>.</li>
+              <li data-t="18.05"><b>Reward and GRPO training.</b> The faithfulness score is the reward. GRPO turns a batch of rewards into advantages and updates the Proposer and the Actor with the same signal; the rest of the video shows the trained agents.</li>
+              <li data-t="21.15"><b>The trained Proposer plans.</b> It now chooses leave-one-out sensitivity analysis, which measures each feature's causal effect by perturbing it directly.</li>
+              <li data-t="23.65"><b>A narrower strategy.</b> Strategy: tool, with Sensitivity Analysis alone.</li>
+              <li data-t="27.25"><b>The trained Actor explains.</b> Worst compactness causes the largest drop when it is removed, so the new list starts with worst compactness, mean perimeter and worst symmetry.</li>
+              <li data-t="end"><b>Higher faithfulness.</b> Masking the new features drops the probability from 0.884 to 0.488 and flips the prediction: <b>faithfulness 0.396</b>, up from 0.108.</li>
+            </ol>
+          </div>
         </div>
-        <ul>
-          <li>Takes question type, input modality, and model prediction as context</li>
-          <li>Selects explanation strategy: tools, reasoning mode (autonomous / tool-based / hybrid), and subtasks</li>
-          <li>Strategy is learned from faithfulness feedback — no hand-crafted routing rules</li>
-        </ul>
-      </div>
-      <div class="agent-card">
-        <div class="agent-head">
-          <div class="agent-icon icon-slate"><i class="fa-solid fa-gears"></i></div>
-          <h3>Actor Agent</h3>
+        <div class="tab-panel" data-label="Vision · deer image">
+          <div class="stepper" tabindex="0" aria-label="Vision walkthrough">
+            <video muted playsinline preload="auto" controls src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20vision.mp4"></video>
+            <ol class="steps">
+              <li data-t="2.65"><b>The question.</b> A user asks which part of the input was most responsible for the model's prediction. The model labels the image a deer.</li>
+              <li data-t="5.25"><b>The Proposer plans.</b> It chooses a hybrid approach: reasoning gives semantic context (the animal is a deer), but lacks the pixel-level precision to find the exact features that drove the prediction.</li>
+              <li data-t="7.65"><b>Strategy and tools.</b> Strategy: hybrid, with Grounding, Reasoning, GradCAM, Integrated Gradients and LIME. The tools run against the model.</li>
+              <li data-t="10.25"><b>The Actor explains.</b> The tools return saliency maps. The Actor reasons that antlers set a deer apart from a horse, sees GradCAM and LIME focus on the upper centre, and answers with the box [50, 10, 130, 60], where its own grounding step guessed the antlers are.</li>
+              <li data-t="14.15"><b>Faithfulness check.</b> The box is masked with the mean pixel value and the model is asked again. The deer probability falls only from 0.601 to 0.550 and the class stays the same: <b>faithfulness 0.051</b>.</li>
+              <li data-t="18.75"><b>Reward and GRPO training.</b> The faithfulness score is the reward. GRPO turns a batch of rewards into advantages and updates the Proposer and the Actor with the same signal; the rest of the video shows the trained agents.</li>
+              <li data-t="21.75"><b>The trained Proposer plans.</b> It now chooses SmoothGrad, which averages gradients over noisy copies of the input and gives smoother, more stable maps.</li>
+              <li data-t="23.85"><b>A narrower strategy.</b> Strategy: tool, with SmoothGrad alone.</li>
+              <li data-t="26.75"><b>The trained Actor explains.</b> SmoothGrad's highest attention lies in the box [13, 91, 193, 187], which covers the deer's body rather than its head.</li>
+              <li data-t="end"><b>Higher faithfulness.</b> Masking the new box drops the deer probability from 0.601 to 0.019 and changes the prediction: <b>faithfulness 0.583</b>, up from 0.051.</li>
+            </ol>
+          </div>
         </div>
-        <ul>
-          <li>Runs selected XAI tools: LIME, SHAP, GradCAM, Integrated Gradients, SmoothGrad, …</li>
-          <li>Converts raw attribution outputs into structured summaries</li>
-          <li>Produces grounded explanations: bounding box (vision), token span (text), feature list (tabular)</li>
-        </ul>
       </div>
-    </div>
+    </details>
+  </section>
 
-    <div class="train-card">
-      <div class="train-head">
-        <i class="fa-solid fa-trophy"></i>
-        <h3>End-to-End Training — GRPO with Modality-Adaptive Reward</h3>
-      </div>
-      <p>
-        Both agents are fine-tuned jointly on Qwen3.6-35B-A3B via GRPO using faithfulness scores as sparse rewards.
-        A <strong>modality-adaptive penalty</strong> prevents reward hacking: bounding-box size penalty for vision
-        (λ<sub>size</sub> = 0.3) and an L1 tool-count penalty across all modalities (λ<sub>tool</sub> = 0.05).
-        The same advantage signal flows to both agents, so a misaligned strategy cannot be silently compensated.
-      </p>
-    </div>
-  </div>
-</div>
+  <section>
+    <h2 id="questions" data-toc="Question taxonomy">Question taxonomy</h2>
+    <p>Ten question types in three categories, each paired with a perturbation-based faithfulness metric. Q8–Q10 are withheld from training as out-of-distribution probes.</p>
+    <figure>
+      <table class="qtable">
+        <thead><tr><th>ID</th><th>Question type</th><th>What it asks</th></tr></thead>
+        <tbody>
+          <tr class="qcat"><th colspan="3">Feature attribution</th></tr>
+          <tr><td>Q1</td><td>Most responsible</td><td>Which input region most drives the model's prediction?</td></tr>
+          <tr><td>Q2</td><td>Least responsible</td><td>Which region has the least influence on the prediction?</td></tr>
+          <tr><td>Q3</td><td>Distinctive region</td><td>What region creates the decision margin between the top-1 and top-2 classes?</td></tr>
+          <tr><td>Q4</td><td>Contrastive</td><td>Why do two instances with different predictions receive different attributions?</td></tr>
+          <tr class="qcat"><th colspan="3">Counterfactual reasoning</th></tr>
+          <tr><td>Q5</td><td>Direction of change</td><td>If a region is masked, will the model's confidence increase or decrease?</td></tr>
+          <tr><td>Q6</td><td>Decision flip</td><td>What modification to the input would flip the model's prediction?</td></tr>
+          <tr><td>Q7</td><td>New class</td><td>After removing the key region, which class would the model predict instead?</td></tr>
+          <tr class="qcat"><th colspan="3">Spurious feature detection (out of distribution)</th></tr>
+          <tr><td>Q8</td><td>Spurious region</td><td>Which region causes a misclassified instance to be predicted incorrectly?</td></tr>
+          <tr><td>Q9</td><td>Shared failure</td><td>What shared spurious feature drives misclassification across multiple instances?</td></tr>
+          <tr><td>Q10</td><td>Contrastive spurious</td><td>Why do two misclassified instances rely on different spurious features?</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
 
-<!-- Demo Videos -->
-<div class="sec">
-  <div class="w">
-    <div style="text-align:center; margin-bottom:1.25rem;">
-      <span style="font-size:0.75rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);">Pipeline Demo</span>
-    </div>
-    <div style="display:flex; flex-direction:column; gap:1.5rem;">
-      <div>
-        <p style="text-align:center; font-size:0.82rem; font-weight:600; color:var(--muted); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.06em;">Vision</p>
-        <video controls style="width:100%; border-radius:10px; border:1px solid var(--border); box-shadow:0 4px 18px rgba(0,0,0,0.07);">
-          <source src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20vision.mp4" type="video/mp4" />
-        </video>
-      </div>
-      <div>
-        <p style="text-align:center; font-size:0.82rem; font-weight:600; color:var(--muted); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.06em;">Tabular</p>
-        <video controls style="width:100%; border-radius:10px; border:1px solid var(--border); box-shadow:0 4px 18px rgba(0,0,0,0.07);">
-          <source src="static/images/Which%20input%20features%20were%20most%20responsible%20for%20the%20prediction%20tabular.mp4" type="video/mp4" />
-        </video>
-      </div>
-    </div>
-  </div>
-</div>
+  <section>
+    <h2 id="benchmark">MEA-Bench</h2>
+    <p>The first model- and modality-agnostic benchmark for agentic XAI. Each instance pairs an input sample with an automatically generated analytical prompt for one of the ten question types, evaluated against perturbation-based faithfulness metrics. It is available on <a href="https://huggingface.co/datasets/EstherrrCheng/mea-benchmark">Hugging Face</a>.</p>
+    <figure>
+      <table>
+        <thead><tr><th>MEA-Bench</th><th>Count</th></tr></thead>
+        <tbody>
+          <tr><th>Training instances</th><td>13K</td></tr>
+          <tr><th>Test instances</th><td>3.5K</td></tr>
+          <tr><th>Question types</th><td>10</td></tr>
+          <tr><th>Dataset–model pairs</th><td>12</td></tr>
+          <tr><th>Modalities (tabular, text, vision)</th><td>3</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
 
-<!-- Question Taxonomy -->
-<div class="sec alt">
-  <div class="w">
-    <div class="sec-head"><h2>Question Taxonomy</h2><div class="sec-line"></div></div>
-    <p style="margin-bottom:1.75rem;">Ten question types across three categories, each paired with a perturbation-based faithfulness metric. Q8–Q10 are withheld from training as OOD probes.</p>
+  <section>
+    <h2 id="results">Results</h2>
 
-    <div class="q-section">
-      <div class="q-label">Feature Attribution — Q1–Q4</div>
-      <div class="q-grid">
-        <div class="q-card"><div class="q-id attr">Q1</div><h4>Most Responsible</h4><p>Which input region most drives the model's prediction?</p></div>
-        <div class="q-card"><div class="q-id attr">Q2</div><h4>Least Responsible</h4><p>Which region has the least influence on the prediction?</p></div>
-        <div class="q-card"><div class="q-id attr">Q3</div><h4>Distinctive Region</h4><p>What region creates the decision margin between top-1 and top-2 classes?</p></div>
-        <div class="q-card"><div class="q-id attr">Q4</div><h4>Contrastive</h4><p>Why do two instances with different predictions receive different attributions?</p></div>
-      </div>
-    </div>
-
-    <div class="q-section">
-      <div class="q-label">Counterfactual Reasoning — Q5–Q7</div>
-      <div class="q-grid">
-        <div class="q-card"><div class="q-id cf">Q5</div><h4>Direction of Change</h4><p>If a region is masked, will the model's confidence increase or decrease?</p></div>
-        <div class="q-card"><div class="q-id cf">Q6</div><h4>Decision Flip</h4><p>What modification to the input would flip the model's prediction?</p></div>
-        <div class="q-card"><div class="q-id cf">Q7</div><h4>New Class</h4><p>After removing the key region, which class would the model predict instead?</p></div>
-      </div>
-    </div>
-
-    <div class="q-section" style="margin-bottom:0;">
-      <div class="q-label">Spurious Feature Detection — Q8–Q10 &nbsp;(OOD)</div>
-      <div class="q-grid">
-        <div class="q-card"><div class="q-id spur">Q8</div><h4>Spurious Region</h4><p>Which region causes a misclassified instance to be predicted incorrectly?</p></div>
-        <div class="q-card"><div class="q-id spur">Q9</div><h4>Shared Failure</h4><p>What shared spurious feature drives misclassification across multiple instances?</p></div>
-        <div class="q-card"><div class="q-id spur">Q10</div><h4>Contrastive Spurious</h4><p>Why do two misclassified instances rely on different spurious features?</p></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Benchmark -->
-<div id="benchmark" class="sec">
-  <div class="w">
-    <div class="sec-head"><h2>MEA-Bench</h2><div class="sec-line"></div></div>
-    <p style="margin-bottom:1.25rem;">The first model- and modality-agnostic benchmark for agentic XAI. Each instance pairs an input sample with an automatically generated analytical prompt for one of the 10 question types, evaluated against perturbation-based faithfulness metrics.</p>
-
-    <div class="bench-mods">
-      <div class="bench-mod tab"><i class="fa-solid fa-table"></i> Tabular</div>
-      <div class="bench-mod txt"><i class="fa-solid fa-align-left"></i> Text</div>
-      <div class="bench-mod vis"><i class="fa-solid fa-image"></i> Vision</div>
-    </div>
-
-    <div class="bench-pills">
-      <span class="pill"><strong>13K</strong> training instances</span>
-      <span class="pill"><strong>3.5K</strong> test instances</span>
-      <span class="pill"><strong>10</strong> question types</span>
-      <span class="pill"><strong>12</strong> dataset–model pairs</span>
-      <span class="pill"><strong>3</strong> modalities</span>
-    </div>
-  </div>
-</div>
-
-<!-- Results -->
-<div id="results" class="sec alt">
-  <div class="w">
-    <div class="sec-head"><h2>Results</h2><div class="sec-line"></div></div>
-
-    <div class="rq">
-      <p class="rq-title"><span class="rq-num">RQ1</span>MEA improves faithfulness across all modalities</p>
-      <p style="margin-bottom:1rem;">MEA achieves the highest faithfulness scores across all three modalities and all ten question types. Tabular counterfactual: <em class="hi">0.873</em> vs. 0.670 (+30%). Vision counterfactual: <em class="hi">0.598</em> vs. 0.328 (+82%). Spurious feature detection: near-perfect (0.997 / 1.000 / 1.000).</p>
+    <h3 id="rq1" data-toc="RQ1 · Faithfulness">RQ1: MEA improves faithfulness across all modalities</h3>
+    <p>MEA achieves the highest faithfulness scores across all three modalities. Averaged over the three question groups, it improves over the untrained backbone from 0.562 to <mark>0.846</mark> on tabular (+51%), from 0.645 to <mark>0.774</mark> on text (+20%), and from 0.594 to <mark>0.766</mark> on vision (+29%). The gap is largest on counterfactual questions: tabular <mark>0.855</mark> vs. 0.670 (+28%), text <mark>0.664</mark> vs. 0.558 (+19%), vision <mark>0.598</mark> vs. 0.328 (+82%).</p>
+    <figure class="wide">
       <div class="mc-wrap" id="fig1-chart"></div>
-      <p class="fig-cap" style="margin-top:0.6rem;"><strong>Figure 1.</strong> Faithfulness scores of MEA vs. baselines across tabular (A), text (B), and vision (C). MEA outperforms GPT, Gemini, CoT, ToT, and ReAct.</p>
-    </div>
+      <figcaption><b>Figure 1.</b> Faithfulness scores of MEA vs. baselines across tabular, text and vision. MEA outperforms GPT, Gemini, CoT, ToT and ReAct. Text scores are computed with the 25% output budget enforced for all methods, on the same test instances.</figcaption>
+    </figure>
 
-    <div class="rq">
-      <p class="rq-title"><span class="rq-num">RQ2</span>MEA outperforms dedicated post-hoc explainers</p>
-      <p style="margin-bottom:1rem;">Despite being a general-purpose agent, MEA beats specialized single-purpose explainers on feature attribution (Q1): +30% tabular, +12% text, matches the best method on vision (0.499 vs. 0.497).</p>
+    <h3 id="rq2" data-toc="RQ2 · Post-hoc explainers">RQ2: MEA outperforms dedicated post-hoc explainers</h3>
+    <p>Despite being a general-purpose agent, MEA beats specialized single-purpose explainers on feature attribution (Q1): +30% tabular, +12% text, and it matches the best method on vision (0.499 vs. 0.497).</p>
+    <figure class="wide">
       <div class="mc-wrap" id="fig2-chart"></div>
-      <p class="fig-cap" style="margin-top:0.6rem;"><strong>Figure 2.</strong> Feature attribution (Q1) faithfulness across tabular (A), text (B), and vision (C).</p>
-    </div>
+      <figcaption><b>Figure 2.</b> Feature attribution (Q1) faithfulness across tabular, text and vision.</figcaption>
+    </figure>
 
-    <div class="rq">
-      <p class="rq-title"><span class="rq-num">RQ3</span>RL training outperforms inference-time critique</p>
-      <p style="margin-bottom:1rem;">Reflexion-style Critic at inference time cannot close the gap. Text counterfactual: Agent+Reflection 0.644 vs. MEA <em class="hi">0.876</em> (+36%). Tabular spurious: Critic degrades performance (0.514 vs. baseline 0.677); MEA reaches <em class="hi">0.997</em>. Paraphrase variants score within &lt;1% of original.</p>
+    <h3 id="rq3" data-toc="RQ3 · RL vs. critique">RQ3: RL training outperforms inference-time critique</h3>
+    <p>A Reflexion-style Critic at inference time cannot close the gap. Text counterfactual: Agent+Reflection 0.644 vs. MEA <mark>0.876</mark> (+36%). Tabular spurious: the Critic degrades performance (0.514 vs. baseline 0.677); MEA reaches <mark>0.997</mark>. Paraphrase variants score within 1% of the original.</p>
+    <figure class="wide">
       <div class="mc-wrap" id="fig3-chart"></div>
-      <p class="fig-cap" style="margin-top:0.6rem;"><strong>Figure 3.</strong> Base agent vs. base + Critic (Reflexion) vs. MEA across tabular (A), text (B), and vision (C).</p>
-    </div>
+      <figcaption><b>Figure 3.</b> Base agent vs. base agent + Critic (Reflexion) vs. MEA across tabular, text and vision.</figcaption>
+    </figure>
 
-    <div class="rq" style="margin-bottom:0;">
-      <p class="rq-title"><span class="rq-num">RQ4</span>MEA generalizes to OOD datasets and architectures</p>
-      <p style="margin-bottom:1rem;">Evaluated on unseen datasets and model architectures held out entirely from training. MEA consistently improves over the base agent: tabular <em class="hi">+53%</em>, vision <em class="hi">+29%</em>, text <em class="hi">+10%</em> overall faithfulness gain.</p>
+    <h3 id="rq4" data-toc="RQ4 · Generalization">RQ4: MEA generalizes to OOD datasets and architectures</h3>
+    <p>Evaluated on unseen datasets and model architectures held out entirely from training, MEA consistently improves over the base agent: tabular <mark>+53%</mark>, vision <mark>+29%</mark>, text <mark>+10%</mark> overall faithfulness gain.</p>
+    <figure>
+      <div class="mc-wrap" id="fig4-chart"></div>
+      <figcaption><b>Figure 4.</b> Overall faithfulness of the base agent and MEA on held-out datasets: German Credit (tabular), Yelp Polarity (text) and CIFAR-10 (vision).</figcaption>
+    </figure>
+  </section>
 
-      <!-- OOD bar chart -->
-      <div class="ood-chart-wrap">
-        <div class="ood-chart">
-          <!-- Tabular -->
-          <div class="ood-group">
-            <div class="ood-bars-row">
-              <div class="ood-bar-col">
-                <span class="ood-val">0.379</span>
-                <div class="ood-bar base" style="height:61px"></div>
-                <span class="ood-blabel">Baseline</span>
-              </div>
-              <div class="ood-bar-col">
-                <span class="ood-val mea">0.581</span>
-                <div class="ood-bar mea" style="height:93px"></div>
-                <span class="ood-blabel">MEA</span>
-              </div>
-            </div>
-            <div class="ood-chart-floor"></div>
-            <div class="ood-modlabel">Tabular</div>
-            <div class="ood-sublabel">German Credit</div>
-          </div>
-
-          <!-- Text -->
-          <div class="ood-group">
-            <div class="ood-bars-row">
-              <div class="ood-bar-col">
-                <span class="ood-val">0.625</span>
-                <div class="ood-bar base" style="height:100px"></div>
-                <span class="ood-blabel">Baseline</span>
-              </div>
-              <div class="ood-bar-col">
-                <span class="ood-val mea">0.689</span>
-                <div class="ood-bar mea" style="height:110px"></div>
-                <span class="ood-blabel">MEA</span>
-              </div>
-            </div>
-            <div class="ood-chart-floor"></div>
-            <div class="ood-modlabel">Text</div>
-            <div class="ood-sublabel">Yelp Polarity</div>
-          </div>
-
-          <!-- Vision -->
-          <div class="ood-group">
-            <div class="ood-bars-row">
-              <div class="ood-bar-col">
-                <span class="ood-val">0.448</span>
-                <div class="ood-bar base" style="height:72px"></div>
-                <span class="ood-blabel">Baseline</span>
-              </div>
-              <div class="ood-bar-col">
-                <span class="ood-val mea">0.576</span>
-                <div class="ood-bar mea" style="height:92px"></div>
-                <span class="ood-blabel">MEA</span>
-              </div>
-            </div>
-            <div class="ood-chart-floor"></div>
-            <div class="ood-modlabel">Vision</div>
-            <div class="ood-sublabel">CIFAR-10</div>
-          </div>
-        </div>
-        <div class="ood-legend">
-          <span><span class="ood-legend-dot" style="background:#94a3b8"></span>Baseline (base agent)</span>
-          <span><span class="ood-legend-dot" style="background:var(--hi)"></span>MEA (ours)</span>
-        </div>
+  <section>
+    <h2 id="case-study">Case study</h2>
+    <p>End-to-end pipeline executions on representative samples from each modality: the input, the Proposer's strategy, the Actor's output and the faithfulness evaluation.</p>
+    <div class="tabs wide">
+      <div class="tab-panel" data-label="Tabular">
+        <img src="static/images/mea_case_study_split_by_modality_tabular.png" alt="MEA case study on a tabular input: the record, the Proposer's strategy, the Actor's feature list and its faithfulness score.">
       </div>
+      <div class="tab-panel" data-label="Text">
+        <img src="static/images/mea_case_study_split_by_modality_text.png" alt="MEA case study on a text input: the sentence, the Proposer's strategy, the Actor's token span and its faithfulness score.">
+      </div>
+      <div class="tab-panel" data-label="Vision">
+        <img src="static/images/mea_case_study_split_by_modality_vision.png" alt="MEA case study on an image: the image, the Proposer's strategy, the Actor's bounding box and its faithfulness score.">
+      </div>
+    </div>
+  </section>
 
-      <p class="fig-cap" style="margin-top:0.6rem;"><strong>Figure 4.</strong> OOD faithfulness per question group — Feature Attribution, Counterfactual Reasoning, Spurious Feature Detection — across three modalities.</p>
-    </div>
-  </div>
-</div>
-
-<!-- Case Study -->
-<div class="sec">
-  <div class="w">
-    <div class="sec-head"><h2>Case Study</h2><div class="sec-line"></div></div>
-    <p style="margin-bottom:1.25rem;">End-to-end pipeline executions across representative samples from each modality.</p>
-    <div class="fig" style="margin-bottom:0.8rem;">
-      <img src="static/images/mea_case_study_split_by_modality_tabular.png" alt="MEA case study — Tabular" />
-      <p class="fig-cap" style="margin-top:0.4rem;"><strong>Tabular.</strong> End-to-end MEA execution on a tabular input.</p>
-    </div>
-    <div class="fig" style="margin-bottom:0.8rem;">
-      <img src="static/images/mea_case_study_split_by_modality_text.png" alt="MEA case study — Text" />
-      <p class="fig-cap" style="margin-top:0.4rem;"><strong>Text.</strong> End-to-end MEA execution on a text input.</p>
-    </div>
-    <div class="fig" style="margin-bottom:0;">
-      <img src="static/images/mea_case_study_split_by_modality_vision.png" alt="MEA case study — Vision" />
-      <p class="fig-cap" style="margin-top:0.4rem;"><strong>Figure 5.</strong> End-to-end MEA executions across Tabular, Text, and Vision modalities: input, Proposer's strategy, Actor's output, and faithfulness evaluation.</p>
-    </div>
-  </div>
-</div>
-
-<!-- BibTeX -->
-<div id="bibtex" class="sec alt">
-  <div class="w">
-    <div class="sec-head"><h2>BibTeX</h2><div class="sec-line"></div></div>
-    <div class="bib-wrap" id="bib">
-      <button class="copy-btn" onclick="copyBib()">Copy</button>
-<pre>@article{cheng2026mea,
+  <section>
+    <h2 id="citation">Citation</h2>
+    <pre class="bib">@article{cheng2026mea,
   title         = {{MEA}: A Reward-Driven Multi-Agent System for
                    Faithful Model Explanations},
   author        = {Cheng, Yuyang and Ravi, Raghav Kaushik and
@@ -710,20 +389,351 @@
   primaryClass  = {cs.AI},
   url           = {https://arxiv.org/abs/2610.02480}
 }</pre>
-    </div>
-  </div>
-</div>
+  </section>
+</main>
 
-<!-- Footer -->
-<footer class="footer">
-  MEA &nbsp;·&nbsp;
-  Template adapted from <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a>
+<!-- Contents rail: keep as is. It lists every h2 and h3 in <main>, on screens wider than 1400 px. -->
+<nav class="toc" aria-label="Contents"></nav>
+
+<footer>
+  <div><b>Aikyam Lab</b><small>ऐक्यम् — Oneness · University of Virginia</small></div>
+  <p>MEA is a project of <a href="https://chirag-agarwall.github.io/">Aikyam Lab</a> at the University of Virginia.</p>
 </footer>
 
+<script src="static/walkthrough/data.js"></script>
 <script>
+/* ---------- Interactive walkthrough ----------
+   Each <div class="wt" data-example="…"> is filled from window.MEA_WALKTHROUGH (static/walkthrough/data.js,
+   built by scripts/build_walkthrough.py from the saved runs). Ten steps: the question, the untrained
+   Proposer / tools / Actor / faithfulness check, GRPO training, then the same four steps for MEA. */
+(() => {
+  const DATA = window.MEA_WALKTHROUGH;
+  const STEPS = [
+    { id: "question",     group: "input", label: "Question" },
+    { id: "base_proposer", group: "base", label: "Proposer", run: "base" },
+    { id: "base_tools",    group: "base", label: "Tools",    run: "base" },
+    { id: "base_actor",    group: "base", label: "Actor",    run: "base" },
+    { id: "base_check",    group: "base", label: "Check",    run: "base" },
+    { id: "train",        group: "train", label: "GRPO" },
+    { id: "mea_proposer",  group: "mea",  label: "Proposer", run: "mea" },
+    { id: "mea_tools",     group: "mea",  label: "Tools",    run: "mea" },
+    { id: "mea_actor",     group: "mea",  label: "Actor",    run: "mea" },
+    { id: "mea_check",     group: "mea",  label: "Check",    run: "mea" },
+  ];
+  const GROUPS = { input: "Input", base: "Untrained agents", train: "Training", mea: "MEA (trained)" };
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const f3 = x => Number(x).toFixed(3);
+  const MASKING = {
+    tabular: "Each listed feature is replaced by its mean over the dataset, and the model is asked again.",
+    text: "The listed words are deleted from the review, and the model is asked again.",
+    vision: "The box is filled with the mean pixel value, and the model is asked again.",
+  };
+  const ANSWER_UNIT = { tabular: "features", text: "spans", vision: "box" };
+
+  const answerItems = (ex, run) => {
+    const o = ex[run].output;
+    if (o.feature_keys) return o.feature_keys;
+    if (o.text_spans) return o.text_spans;
+    return [`[${o.bounding_box.join(", ")}]`];
+  };
+
+  /* ----- the input panel: plain, with an answer highlighted, or as masked for the check ----- */
+  function boxDiv(box, size, cls = "", label = "") {
+    const [x1, y1, x2, y2] = box, p = v => (100 * v / size).toFixed(2) + "%";
+    return `<div class="wt-box ${cls}" style="left:${p(x1)};top:${p(y1)};width:${p(x2 - x1)};height:${p(y2 - y1)}">${label ? `<b>${esc(label)}</b>` : ""}</div>`;
+  }
+
+  function inputHTML(ex, mode, run) {
+    if (ex.modality === "tabular") {
+      const on = run ? new Set(ex[run].output.feature_keys) : new Set();
+      const masked = mode === "masked" ? ex[run].masked : {};
+      const rows = Object.entries(ex.features).map(([k, v]) => {
+        const m = k in masked;
+        return `<tr class="${on.has(k) ? "on" : ""}"><td>${esc(k)}</td><td>${m ? `<s>${v}</s>${masked[k]}` : v}</td></tr>`;
+      }).join("");
+      return `<table class="wt-feats"><tbody>${rows}</tbody></table>`;
+    }
+    if (ex.modality === "text") {
+      const t = ex.text, ranges = run ? [...ex[run].removed].sort((a, b) => a[0] - b[0]) : [];
+      let out = "", pos = 0;
+      for (const [a, b] of ranges) {
+        out += esc(t.slice(pos, a));
+        out += mode === "masked" ? `<del>${esc(t.slice(a, b))}</del>` : `<mark>${esc(t.slice(a, b))}</mark>`;
+        pos = b;
+      }
+      return `<p class="wt-text">${out + esc(t.slice(pos))}</p>`;
+    }
+    const src = mode === "masked" ? ex[run].masked_image : ex.image;
+    const box = run ? boxDiv(ex[run].output.bounding_box, ex.image_size, run === "base" ? "base" : "", run === "base" ? "untrained answer" : "MEA answer") : "";
+    return `<div class="wt-img"><img src="${src}" alt="The input image: a deer standing on a road${mode === "masked" ? ", with the answer box greyed out" : ""}.">${box}</div>`;
+  }
+
+  function inputState(ex, step) {
+    const run = step.run;
+    if (step.id.endsWith("_actor")) return { mode: "answer", run, title: run === "base" ? "Untrained answer" : "MEA answer", caption: `Highlighted: the ${ANSWER_UNIT[ex.modality]} the Actor named.` };
+    if (step.id.endsWith("_check")) return { mode: "masked", run, title: "What the model sees in the check", caption: MASKING[ex.modality] };
+    return { mode: "plain", run: null, title: `${ex.dataset} · ${ex.model}`, caption: `The model predicts <b>${esc(ex.prediction)}</b> with probability ${f3(ex.p0)}.` };
+  }
+
+  /* ----- stage content for each step ----- */
+  const toolName = t => ({ shap: "SHAP", lime: "LIME", integrated_gradients: "Integrated Gradients", gradcam: "Grad-CAM", smoothgrad: "SmoothGrad", guided_backprop: "Guided Backprop", sensitivity_analysis: "Sensitivity analysis" }[t] || t);
+  const taskName = t => ({ grounding: "grounding task", reasoning: "reasoning task", comparison: "comparison task" }[t] || `${t} task`);
+
+  function probRows(rows) {
+    const ghost = r => r.from > 0 && r.from !== r.to ? `<div class="ghost" style="width:${(100 * r.from).toFixed(1)}%"></div>` : "";
+    const legend = rows.some(r => r.from > 0 && r.from !== r.to) ? `<p class="wt-prob-legend">Dashed outline: before masking (${f3(rows[0].from)})</p>` : "";
+    return `<div class="wt-prob">${rows.map(r => `<div class="wt-prob-row"><span>${esc(r.label)}</span><div class="track">${ghost(r)}<div class="fill ${r.cls || ""}" style="width:${(100 * r.from).toFixed(1)}%" data-to="${(100 * r.to).toFixed(1)}"></div></div><span class="val" data-val="${r.to}">${f3(r.from)}</span></div>`).join("")}${legend}</div>`;
+  }
+
+  function rankCard(tr) {
+    const max = Math.max(...tr.top.map(i => Math.abs(i.value))) || 1;
+    const rows = tr.top.map(i => `<span class="n" title="${esc(i.name)}">${esc(i.name)}</span><div><div class="bar ${i.value < 0 ? "neg" : ""}" data-w="${(100 * Math.abs(i.value) / max).toFixed(1)}"></div></div><span class="v">${i.value > 0 ? "+" : ""}${i.value.toFixed(3)}</span>`).join("");
+    return `<div class="wt-card"><h4>${esc(tr.name)}<small>${esc(tr.score_label)}</small></h4><div class="wt-rank">${rows}</div></div>`;
+  }
+
+  function imageCard(ex, tr) {
+    return `<div class="wt-card"><h4>${esc(tr.name)}</h4><figure><div class="wt-img">` +
+      `<img src="${tr.image}" alt="${esc(tr.name)} saliency map over the input image.">${tr.box ? boxDiv(tr.box, ex.image_size, "base dashed") : ""}</div>` +
+      `<figcaption class="wt-small">Suggested box [${tr.box.join(", ")}]</figcaption></figure></div>`;
+  }
+
+  function taskCard(ex, t) {
+    let body = "";
+    if (t.features) body = `<div class="wt-chips">${t.features.map(x => `<span class="wt-chip task">${esc(x)}</span>`).join("")}</div>`;
+    if (t.spans && ex.modality === "text") body = `<div class="wt-chips">${t.spans.map(x => `<span class="wt-chip task">${esc(x)}</span>`).join("")}</div>`;
+    if (t.boxes) body = `<div class="wt-img" style="max-width:240px;margin:0 0 8px">` + `<img src="${ex.image}" alt="The input image with the boxes the language model proposed.">` +
+      Object.entries(t.boxes).map(([k, b]) => boxDiv(b, ex.image_size, k === "antlers" ? "base" : "base dashed", k === "antlers" ? "antlers" : "")).join("") + `</div>` +
+      `<p class="wt-small">${Object.entries(t.boxes).map(([k, b]) => `${esc(k.replace("_", " "))} [${b.join(", ")}]`).join(" · ")}</p>`;
+    return `<div class="wt-card"><h4>Grounding task<small>answered by the language model itself</small></h4><p class="wt-small">${esc(t.query)}</p>${body}</div>`;
+  }
+
+  function stageHTML(ex, k) {
+    const step = STEPS[k], note = ex.notes[step.id] || "";
+    const kicker = `<p class="wt-kicker ${step.group === "mea" ? "mea" : ""}">${GROUPS[step.group]} · step ${k + 1} of ${STEPS.length}</p>`;
+    const head = (title) => `${kicker}<h3 class="wt-title">${title}</h3><p class="wt-note">${esc(note)}</p>`;
+    const run = step.run ? ex[step.run] : null;
+
+    if (step.id === "question")
+      return head("The question") +
+        `<p class="wt-quote">“${esc(ex.question)}”</p>` +
+        probRows([{ label: `P(${ex.prediction})`, from: ex.p0, to: ex.p0 }]);
+
+    if (step.id.endsWith("_proposer")) {
+      const tasks = run.tasks.map(t => `<span class="wt-chip task">${esc(taskName(t.type))}</span>`).join("");
+      const tools = run.tools.map(t => `<span class="wt-chip strong">${esc(toolName(t))}</span>`).join("");
+      return head("The Proposer plans") +
+        `<div class="wt-chips"><span class="wt-chip">Strategy: ${esc(run.strategy === "tools" ? "tools only" : run.strategy)}</span>${tasks}${tools}</div>` +
+        `<p class="wt-quote">${esc(run.strategy_reasoning)}</p>` +
+        `<p class="wt-small"><b>Why these tools.</b> ${esc(run.tool_reasoning)}</p>`;
+    }
+
+    if (step.id.endsWith("_tools")) {
+      const cards = run.tool_results.map(tr => tr.top ? rankCard(tr) : imageCard(ex, tr)).join("");
+      const grounding = run.tasks.find(t => t.type === "grounding");
+      const others = run.tasks.filter(t => t.type !== "grounding");
+      return head("The tools run") + `<div class="wt-tools">${cards}</div>` +
+        (grounding ? taskCard(ex, grounding) : "") +
+        (others.length ? `<p class="wt-small">Also run: ${others.map(t => `${esc(taskName(t.type))} (“${esc(t.query)}”)`).join("; ")}</p>` : "");
+    }
+
+    if (step.id.endsWith("_actor"))
+      return head("The Actor answers") +
+        `<p class="wt-quote">${esc(run.explanation)}</p>` +
+        `<p class="wt-small" style="margin-bottom:6px">Structured answer, highlighted in the input:</p>` +
+        `<div class="wt-chips">${answerItems(ex, step.run).map(x => `<span class="wt-chip hl">${esc(x)}</span>`).join("")}</div>`;
+
+    if (step.id.endsWith("_check")) {
+      const f = run.faith;
+      const verdict = f.flipped
+        ? `<span class="flip">Prediction flips: ${esc(f.cls0)} → ${esc(f.cls1)}</span>`
+        : `<span class="same">Prediction unchanged: still ${esc(f.cls1)}</span>`;
+      let html = head("The faithfulness check") +
+        probRows([{ label: `P(${f.cls0})`, from: f.p0, to: f.p1 }]) +
+        `<p class="wt-verdict">${verdict}</p>` +
+        `<div class="wt-score ${step.run}"><b>${f3(f.score)}</b><span>faithfulness = ${f3(f.p0)} − ${f3(f.p1)}, the drop in probability</span></div>`;
+      if (step.run === "mea") {
+        const b = ex.base.faith;
+        html += `<p class="wt-small" style="margin-bottom:6px">Same question, before and after training:</p><div class="wt-compare">` +
+          probRows([{ label: "Untrained", from: 0, to: b.score, cls: "base" }, { label: "MEA", from: 0, to: f.score, cls: "mea" }]) + `</div>`;
+      }
+      return html;
+    }
+
+    // GRPO training
+    const b = ex.base.faith;
+    return head("Training with faithfulness as the reward") +
+      `<div class="wt-train"><p class="wt-note">The check just scored the untrained answer <b>${f3(b.score)}</b>. During training, that kind of score is the reward:</p><ol>` +
+      `<li>For each training question, the agents sample <i>K</i> answers.</li>` +
+      `<li>Each answer is scored by the same check, minus penalties for using many tools and, for images, for large boxes.</li>` +
+      `<li>Each answer's advantage is its reward relative to the others in its group:</li></ol>` +
+      `<div class="wt-formula">A<sub>k</sub> = <span class="frac"><span>r<sub>k</sub> − mean(r)</span><span>std(r)</span></span></div>` +
+      `<ol start="4"><li>The same advantage updates both the Proposer and the Actor, so neither can make up for the other's mistakes.</li></ol>` +
+      `<p class="wt-small">The next four steps show the trained MEA answering this same question.</p></div>`;
+  }
+
+  /* ----- one walkthrough ----- */
+  function build(root) {
+    const ex = DATA && DATA[root.dataset.example];
+    if (!ex) { root.innerHTML = `<p class="wt-missing">The walkthrough data did not load (static/walkthrough/data.js).</p>`; return; }
+    let k = 0;
+    const groups = Object.keys(GROUPS).map(g => {
+      const nodes = STEPS.map((s, i) => s.group === g ? `<button type="button" data-i="${i}" title="Step ${i + 1}: ${esc(s.label)}">${esc(s.label)}</button>` : "").join("");
+      return `<div class="wt-group g-${g}"><span>${GROUPS[g]}</span><div class="wt-nodes">${nodes}</div></div>`;
+    }).join("");
+    root.innerHTML =
+      `<div class="wt-lane">${groups}</div>` +
+      `<div class="wt-body"><div class="wt-input"><p class="wt-panel-title"></p><div class="wt-input-body"></div><p class="wt-caption"></p></div><div class="wt-stage" aria-live="polite"></div></div>` +
+      `<div class="wt-controls"><span class="count"></span><button type="button" class="back">← Back</button><button type="button" class="next">Next →</button><button type="button" class="restart" aria-label="Start over">↺</button></div>`;
+    const nodes = [...root.querySelectorAll(".wt-nodes button")].sort((a, b) => a.dataset.i - b.dataset.i);
+    const stage = root.querySelector(".wt-stage"), inBody = root.querySelector(".wt-input-body");
+    const inTitle = root.querySelector(".wt-panel-title"), inCap = root.querySelector(".wt-caption");
+    const [back, next, restart] = root.querySelectorAll(".wt-controls button"), count = root.querySelector(".count");
+    let lastInput = "";
+
+    const animate = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      stage.querySelectorAll(".bar[data-w]").forEach(b => { b.style.width = b.dataset.w + "%"; });
+      stage.querySelectorAll(".fill[data-to]").forEach(el => {
+        const to = parseFloat(el.dataset.to), from = parseFloat(el.style.width);
+        const val = el.closest(".wt-prob-row").querySelector(".val"), target = parseFloat(val.dataset.val);
+        setTimeout(() => {
+          el.style.width = to + "%";
+          const t0 = performance.now(), start = from / 100;
+          const tick = now => {
+            const p = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - p, 3);
+            val.textContent = f3(start + (target - start) * e);
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }, from === to ? 0 : 350);
+      });
+    }));
+
+    const show = i => {
+      k = Math.max(0, Math.min(STEPS.length - 1, i));
+      const step = STEPS[k], st = inputState(ex, step);
+      const key = `${st.mode}|${st.run}`;
+      if (key !== lastInput) { inBody.innerHTML = inputHTML(ex, st.mode, st.run); lastInput = key; }
+      inTitle.innerHTML = `<span>Input</span><em>${esc(st.title)}</em>`;
+      inCap.innerHTML = st.caption;
+      stage.innerHTML = `<div class="wt-enter">${stageHTML(ex, k)}</div>`;
+      nodes.forEach((n, j) => { n.classList.toggle("done", j < k); if (j === k) n.setAttribute("aria-current", "step"); else n.removeAttribute("aria-current"); });
+      back.disabled = k === 0; next.disabled = k === STEPS.length - 1;
+      count.textContent = `Step ${k + 1} of ${STEPS.length}`;
+      animate();
+    };
+
+    next.addEventListener("click", () => show(k + 1));
+    back.addEventListener("click", () => show(k - 1));
+    restart.addEventListener("click", () => show(0));
+    nodes.forEach((n, j) => n.addEventListener("click", () => show(j)));
+    root.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") { e.preventDefault(); show(k + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); show(k - 1); }
+    });
+    show(0);
+  }
+  document.querySelectorAll(".wt").forEach(build);
+})();
+
+/* ---------- Step-through video (the animation in the collapsible block) ----------
+   Each .stepper holds a <video> and an <ol class="steps">. Each <li data-t="…"> is one stage: the video
+   plays until data-t seconds and pauses there ("end" means the last frame). Without JavaScript the
+   video keeps its native controls and the list shows below it. */
+(() => {
+  document.querySelectorAll(".stepper").forEach(root => {
+    const video = root.querySelector("video");
+    const items = [...root.querySelectorAll(".steps > li")];
+    if (!video || !items.length) return;
+
+    let stops = [];          // pause times in seconds, filled once the duration is known
+    let k = 0;               // index of the stage on screen
+    let target = null;       // time at which a running playback should pause
+    let raf = 0;
+
+    const panel = document.createElement("div");
+    panel.className = "step-panel";
+    panel.innerHTML = `
+      <div class="step-bar">${items.map((_, i) => `<button type="button" aria-label="Go to step ${i + 1}"></button>`).join("")}</div>
+      <div class="step-row">
+        <p class="step-text" aria-live="polite"></p>
+        <div class="step-buttons">
+          <button type="button" class="back">← Back</button>
+          <button type="button" class="next">Next →</button>
+          <button type="button" class="restart" aria-label="Start over">↺</button>
+        </div>
+      </div>`;
+    root.append(panel);
+    const ticks = [...panel.querySelectorAll(".step-bar button")];
+    const text = panel.querySelector(".step-text");
+    const [back, next, restart] = panel.querySelectorAll(".step-buttons button");
+
+    const render = () => {
+      text.innerHTML = `<span class="step-count">Step ${k + 1} of ${items.length}</span>${items[k].innerHTML}`;
+      ticks.forEach((t, i) => {
+        t.classList.toggle("done", i < k);
+        if (i === k) t.setAttribute("aria-current", "step"); else t.removeAttribute("aria-current");
+      });
+      back.disabled = k === 0;
+      next.disabled = k === items.length - 1;
+    };
+
+    const stop = () => { cancelAnimationFrame(raf); target = null; video.pause(); };
+
+    // Poll on every animation frame so the pause lands within a frame of the target.
+    const watch = () => {
+      if (target != null && video.currentTime >= target - 0.02) {
+        video.pause();
+        video.currentTime = target;
+        target = null;
+        return;
+      }
+      raf = requestAnimationFrame(watch);
+    };
+
+    // Play forward from the current frame to stage i.
+    const playTo = i => {
+      k = i; render();
+      target = stops[i];
+      if (video.currentTime >= target) { video.currentTime = target; target = null; return; }
+      cancelAnimationFrame(raf);
+      video.play().then(() => { raf = requestAnimationFrame(watch); }).catch(() => { video.currentTime = target; target = null; });
+    };
+
+    // Jump straight to the finished frame of stage i, with no animation.
+    const jumpTo = i => { stop(); k = i; render(); video.currentTime = stops[i]; };
+
+    const go = d => {
+      const i = Math.min(items.length - 1, Math.max(0, k + d));
+      if (d > 0 && i !== k) playTo(i); else jumpTo(i);
+    };
+
+    const init = () => {
+      const end = Math.max(0, video.duration - 0.05);
+      stops = items.map(li => li.dataset.t === "end" ? end : Math.min(end, parseFloat(li.dataset.t)));
+      video.removeAttribute("controls");
+      root.classList.add("ready");
+      jumpTo(0);
+    };
+    if (video.readyState >= 1) init(); else video.addEventListener("loadedmetadata", init, { once: true });
+
+    video.addEventListener("ended", () => { target = null; });
+    video.addEventListener("click", () => go(1));
+    next.addEventListener("click", () => go(1));
+    back.addEventListener("click", () => go(-1));
+    restart.addEventListener("click", () => jumpTo(0));
+    ticks.forEach((t, i) => t.addEventListener("click", () => (i === k + 1 ? playTo(i) : jumpTo(i))));
+    root.addEventListener("keydown", e => {
+      if (e.target.closest(".step-bar")) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    });
+  });
+})();
+
+/* ---------- Bar charts (Figures 1-4) ---------- */
 (function() {
   const FIG1 = {
-    maxH:130, barW:8, barGap:1, groupGap:10, scale:1.0, showVals:false,
+    maxH:130, barW:8, barGap:1, groupGap:10, scale:1.0, showVals:false, valDigits:3,
     legend:[
       {label:'Base Agent',       color:'#4C72B0'},
       {label:'GPT-5.4',          color:'#DD8452'},
@@ -736,19 +746,19 @@
     ],
     modalities:[
       {title:'Tabular', groups:[
-        {label:'Feat. Attr.',  vals:[0.33,0.47,0.45,0.38,0.37,0.38,0.37,0.67]},
-        {label:'Counterfact.', vals:[0.65,0.60,0.58,0.47,0.30,0.32,0.35,0.87]},
-        {label:'Spurious',     vals:[0.67,0.90,0.92,0.37,0.96,0.97,0.96,1.00]},
+        {label:'Feat. Attr.',  vals:[0.332,0.468,0.417,0.532,0.372,0.379,0.379,0.687]},
+        {label:'Counterfact.', vals:[0.670,0.612,0.577,0.618,0.490,0.323,0.335,0.855]},
+        {label:'Spurious',     vals:[0.682,0.475,0.366,0.879,0.935,0.983,0.891,0.997]},
       ]},
       {title:'Text', groups:[
-        {label:'Feat. Attr.',  vals:[0.46,0.52,0.53,0.40,0.35,0.35,0.34,0.65]},
-        {label:'Counterfact.', vals:[0.51,0.58,0.55,0.46,0.46,0.47,0.47,0.70]},
-        {label:'Spurious',     vals:[0.96,1.00,0.73,0.48,0.48,0.47,0.48,1.00]},
+        {label:'Feat. Attr.',  vals:[0.472,0.526,0.517,0.552,0.403,0.520,0.517,0.657]},
+        {label:'Counterfact.', vals:[0.515,0.507,0.464,0.558,0.426,0.439,0.430,0.664]},
+        {label:'Spurious',     vals:[0.949,0.732,0.665,0.996,0.481,0.489,0.482,1.000]},
       ]},
       {title:'Vision', groups:[
-        {label:'Feat. Attr.',  vals:[0.53,0.55,0.55,0.55,0.57,0.54,0.60,0.70]},
-        {label:'Counterfact.', vals:[0.23,0.44,0.28,0.24,0.27,0.26,0.26,0.60]},
-        {label:'Spurious',     vals:[0.98,1.00,0.89,0.93,0.93,0.93,0.92,0.95]},
+        {label:'Feat. Attr.',  vals:[0.533,0.515,0.553,0.552,0.549,0.600,0.587,0.701]},
+        {label:'Counterfact.', vals:[0.268,0.328,0.278,0.299,0.238,0.251,0.241,0.598]},
+        {label:'Spurious',     vals:[0.981,0.921,0.855,0.979,0.927,0.935,0.931,1.000]},
       ]},
     ]
   };
@@ -779,11 +789,11 @@
   };
 
   const FIG3 = {
-    maxH:150, barW:26, barGap:5, groupGap:16, scale:1.0, showVals:true,
+    maxH:150, barW:18, barGap:3, groupGap:12, scale:1.0, showVals:true,
     legend:[
       {label:'Base Agent',              color:'#4C72B0'},
       {label:'Base Agent + Reflection', color:'#DD8452'},
-      {label:'MEA (Ours)',               color:'#55A868'},
+      {label:'MEA (Ours)',              color:'#55A868'},
     ],
     modalities:[
       {title:'Tabular', groups:[
@@ -804,10 +814,24 @@
     ]
   };
 
+  const FIG4 = {
+    maxH:140, barW:36, barGap:8, groupGap:0, scale:0.7, showVals:true, valDigits:3,
+    legend:[
+      {label:'Base Agent', color:'#4C72B0'},
+      {label:'MEA (Ours)', color:'#C44E52'},
+    ],
+    modalities:[
+      {title:'Tabular', groups:[{label:'German Credit', vals:[0.379,0.581]}]},
+      {title:'Text',    groups:[{label:'Yelp Polarity', vals:[0.625,0.689]}]},
+      {title:'Vision',  groups:[{label:'CIFAR-10',      vals:[0.448,0.576]}]},
+    ]
+  };
+
   function renderChart(id, cfg) {
     const el = document.getElementById(id);
     if (!el) return;
     const {maxH, barW, barGap, groupGap, scale, legend, modalities, showVals} = cfg;
+    const digits = cfg.valDigits || 2;
 
     const colsDiv = document.createElement('div');
     colsDiv.className = 'mc-cols';
@@ -841,11 +865,12 @@
 
           const wrap = document.createElement('div');
           wrap.className = 'mc-bar-wrap';
+          wrap.title = `${(grp.colors ? '' : legend[i].label + ': ')}${val.toFixed(digits)}`;
 
           if (showVals) {
             const vEl = document.createElement('div');
             vEl.className = 'mc-bar-val';
-            vEl.textContent = val.toFixed(2);
+            vEl.textContent = val.toFixed(digits);
             vEl.style.color = color;
             wrap.appendChild(vEl);
           }
@@ -854,15 +879,6 @@
           bar.className = 'mc-bar';
           bar.style.cssText = `width:${barW}px;height:${h}px;background:${color};`;
           wrap.appendChild(bar);
-
-          if (grp.barLabels) {
-            const lbl = document.createElement('div');
-            lbl.className = 'mc-bar-xlabel';
-            lbl.textContent = grp.barLabels[i];
-            lbl.style.color = color;
-            wrap.appendChild(lbl);
-          }
-
           barsDiv.appendChild(wrap);
         }
 
@@ -904,16 +920,8 @@
   renderChart('fig1-chart', FIG1);
   renderChart('fig2-chart', FIG2);
   renderChart('fig3-chart', FIG3);
+  renderChart('fig4-chart', FIG4);
 })();
-
-function copyBib() {
-  const pre = document.querySelector('#bib pre');
-  navigator.clipboard.writeText(pre.innerText).then(() => {
-    const btn = document.querySelector('.copy-btn');
-    btn.textContent = 'Copied!';
-    setTimeout(() => btn.textContent = 'Copy', 2000);
-  });
-}
 </script>
 
 </body>
