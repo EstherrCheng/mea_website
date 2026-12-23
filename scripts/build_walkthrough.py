@@ -24,6 +24,11 @@ TRIAL = Path(__file__).resolve().parents[2]          # .../trial_2
 SITE = TRIAL / "website"
 OUT = SITE / "static" / "walkthrough"
 
+CUB_ROOT = TRIAL / "dataset_full" / "image" / "CUB_200_2011"
+# "003.Sooty_Albatross" -> "Sooty Albatross"; keys are the 0-based class ids used in the run records.
+CUB_CLASSES = {str(int(i) - 1): name.split(".", 1)[1].replace("_", " ")
+               for i, name in (line.split() for line in (CUB_ROOT / "classes.txt").read_text().splitlines())}
+
 # Untrained backbone vs. trained MEA, on the same question.
 EXAMPLES = {
     "tabular": {
@@ -41,12 +46,12 @@ EXAMPLES = {
         "mea": "trained_outputs/Qwen3.6_text_withImage/{kind}/text/imdb_2layernn/q1/51",
     },
     "vision": {
-        "label": "Vision · STL-10 image",
-        "dataset": "STL-10", "model": "DenseNet-121",
-        "classes": {"0": "airplane", "1": "bird", "2": "car", "3": "cat", "4": "deer",
-                    "5": "dog", "6": "horse", "7": "monkey", "8": "ship", "9": "truck"},
-        "base": "baseline_outputs/Qwen35B_VL_vision_withImage/{kind}/vision/stl10_densenet/q1/90",
-        "mea": "trained_outputs/Qwen3.6_vision_withImage/{kind}/vision/stl10_densenet/q1/90",
+        "label": "Vision · CUB-200 bird",
+        "dataset": "CUB-200-2011", "model": "ResNet-50",
+        "classes": CUB_CLASSES,
+        "base": "baseline_outputs/Qwen35B_VL_vision_withImage/{kind}/vision/cub_resnet/q1/82",
+        "mea": "trained_outputs/Qwen3.6_vision_withImage/{kind}/vision/cub_resnet/q1/82",
+        "mask_file": "mask_cub_resnet_82.png",
     },
 }
 
@@ -85,15 +90,15 @@ NOTES = {
         "mea_check": "{p0} → {p1}: the prediction flips to {cls1}.",
     },
     "vision": {
-        "question": "DenseNet-121 says deer (p = {p0}). Which region drove it?",
-        "base_proposer": "Asks the language model itself to box the antlers, plus three attribution tools.",
-        "base_tools": "The language model puts the antlers at {grounding_antlers}; all three attribution maps point lower, at the body.",
-        "base_actor": "Goes with the antler guess and claims Grad-CAM and LIME agree. Their maps don't.",
-        "base_check": "Only {p0} → {p1}; still {cls1}.",
+        "question": "ResNet-50 says Sooty Albatross (p = {p0}). Which region drove it?",
+        "base_proposer": "Hedges: three language-model tasks plus four attribution tools.",
+        "base_tools": "The language model boxes the “head” at {grounding_head}, which is the upper wing. SmoothGrad peaks lower, on the real head and neck.",
+        "base_actor": "Boxes the upper wing as “head and bill” and says the maps agree. Only {sg_in_base} of SmoothGrad's strongest pixels fall inside.",
+        "base_check": "No effect: {p0} → {p1}; still {cls1}.",
         "mea_proposer": "SmoothGrad alone.",
-        "mea_tools": "SmoothGrad's map concentrates on the body and legs.",
-        "mea_actor": "Answers with the region SmoothGrad suggests.",
-        "mea_check": "{p0} → {p1}: the model now says {cls1}. The box is larger ({ratio1} vs. {ratio0} of the image), but the drop is far bigger.",
+        "mea_tools": "SmoothGrad peaks on the head and neck.",
+        "mea_actor": "Answers with SmoothGrad's box: {ratio1} of the image.",
+        "mea_check": "{p0} → {p1}: the model now says {cls1}. A small box ({ratio1} of the image; untrained: {ratio0}), placed where the model looks.",
     },
 }
 
@@ -217,21 +222,31 @@ def crop_panel(fig_path, index):
     return Image.open(fig_path).convert("RGB").crop((x0, ys[0], x1, ys[-1] + 1))
 
 
-def build_vision(ex, recs):
-    """Rebuild the exact 224x224 model input from the two masked images (their boxes do not overlap),
-    then make the tool overlays from the saved heatmaps."""
-    mb = np.asarray(Image.open(load(ex["base"], "masked_inputs") / "mask_stl10_densenet_90.png").convert("RGB")).copy()
-    mm = np.asarray(Image.open(load(ex["mea"], "masked_inputs") / "mask_stl10_densenet_90.png").convert("RGB"))
-    bx = recs["base"]["output"]["bounding_box"]
-    mx = recs["mea"]["output"]["bounding_box"]
-    overlap = not (bx[2] <= mx[0] or mx[2] <= bx[0] or bx[3] <= mx[1] or mx[3] <= bx[1])
-    assert not overlap, "boxes overlap: cannot rebuild the input from the two masked images"
-    x1, y1, x2, y2 = bx
-    mb[y1:y2, x1:x2] = mm[y1:y2, x1:x2]
-    img = Image.fromarray(mb)
+def model_input(image_path):
+    """The 224x224 image the classifier sees: torchvision Resize(224) + CenterCrop(224), as in
+    models_to_read/vision/load_cub_resnet.py (Resize truncates the long side)."""
+    im = Image.open(image_path).convert("RGB")
+    w, h = im.size
+    im = im.resize((224, int(224 * h / w)) if w <= h else (int(224 * w / h), 224), Image.BILINEAR)
+    w, h = im.size
+    left, top = int(round((w - 224) / 2.0)), int(round((h - 224) / 2.0))
+    return im.crop((left, top, left + 224, top + 224))
+
+
+def build_vision(ex, recs, q):
+    """Rebuild the model input from the original photo, check it against both saved masked inputs
+    (identical outside each answer box, grey inside), then make the tool overlays from the saved heatmaps."""
+    img = model_input(CUB_ROOT / "images" / q["image_path"].split("/images/", 1)[1])
+    a = np.asarray(img)
+    for which in ("base", "mea"):
+        mk = np.asarray(Image.open(load(ex[which], "masked_inputs") / ex["mask_file"]).convert("RGB"))
+        x1, y1, x2, y2 = recs[which]["output"]["bounding_box"]
+        outside = np.ones((224, 224), bool)
+        outside[y1:y2, x1:x2] = False
+        assert (mk[outside] == a[outside]).all(), f"rebuilt input differs from the {which} masked input"
+        assert (mk[~outside] == 128).all(), f"{which} box is not grey-filled"
+        Image.fromarray(mk).save(OUT / f"vision_{which}_masked.png")
     img.save(OUT / "vision_input.png")
-    Image.fromarray(np.asarray(Image.open(load(ex["base"], "masked_inputs") / "mask_stl10_densenet_90.png").convert("RGB"))).save(OUT / "vision_base_masked.png")
-    Image.fromarray(mm).save(OUT / "vision_mea_masked.png")
     for which in ("base", "mea"):
         xdir = load(ex[which], "xai_outputs")
         for t in recs[which]["tools"]:
@@ -275,7 +290,7 @@ def main():
                 masked = (load(ex[which], "masked_inputs") / "mask_imdb_2layernn_51.txt").read_text()
                 recs[which]["removed"] = removed_ranges(text, masked)
         else:
-            build_vision(ex, recs)
+            build_vision(ex, recs, q)
             item["image"] = "static/walkthrough/vision_input.png"
             item["image_size"] = 224
             recs["base"]["masked_image"] = "static/walkthrough/vision_base_masked.png"
@@ -286,11 +301,27 @@ def main():
         ctx_mea = {"p0": fmt(fm["p0"]), "p1": fmt(fm["p1"]), "cls1": fm["cls1"],
                    "ratio1": f"{fm['ratio']:.0%}", "ratio0": f"{fb['ratio']:.0%}"}
         if key == "vision":
-            ant = next(t for t in recs["base"]["tasks"] if t.get("boxes"))["boxes"]["antlers"]
-            assert ant == recs["base"]["output"]["bounding_box"], "base answer is the grounding antler box"
-            for t in recs["base"]["tool_results"]:
-                assert t["box"][1] >= 70, f"{t['tool']} box is not lower than the antlers"
-            ctx_base["grounding_antlers"] = str(ant).replace(",", ", ").replace("  ", " ")
+            base_box, mea_box = recs["base"]["output"]["bounding_box"], recs["mea"]["output"]["bounding_box"]
+            assert recs["base"]["tools"] == ["gradcam", "integrated_gradients", "smoothgrad", "lime"]
+            assert [t["type"] for t in recs["base"]["tasks"]] == ["grounding", "reasoning", "comparison"]
+            assert recs["mea"]["tools"] == ["smoothgrad"] and not recs["mea"]["tasks"]
+            assert mea_box == next(t for t in recs["mea"]["tool_results"] if t["tool"] == "smoothgrad")["box"]
+            raw = json.loads((load(ex["base"], "complete_results") / "complete_results.json").read_text())
+            head = next(f["bbox"] for f in raw["results"]["autonomous_results"]["grounding"]["result"]["findings"] if f["feature"] == "head")
+            assert "head and bill" in recs["base"]["explanation"]
+            # SmoothGrad's strongest pixels (top 1%): the same in both runs, peak below the untrained box, inside MEA's.
+            def inside(b, xs, ys): return (xs >= b[0]) & (xs < b[2]) & (ys >= b[1]) & (ys < b[3])
+            for which in ("base", "mea"):
+                heat = np.load(next(load(ex[which], "xai_outputs").glob("smoothgrad_*_heatmap.npy")))
+                ys, xs = np.where(heat >= np.quantile(heat, 0.99))
+                py, px = np.unravel_index(heat.argmax(), heat.shape)
+                assert py >= base_box[3] and inside(mea_box, np.array([px]), np.array([py]))[0], (which, px, py)
+                in_base, in_mea = inside(base_box, xs, ys).mean(), inside(mea_box, xs, ys).mean()
+                assert in_base < 0.25 and in_mea > 0.95, (which, in_base, in_mea)
+                if which == "base": sg_in_base = in_base
+            ctx_base["grounding_head"] = str(head).replace(",", ", ").replace("  ", " ")
+            ctx_base["sg_in_base"] = f"{sg_in_base:.0%}"
+            assert fb["p1"] >= fb["p0"] and not fb["flipped"] and fm["flipped"]
         if key == "text":
             def ranked(sign):
                 return {w["name"].strip(".,?!").lower() for t in recs["base"]["tool_results"] for w in t["top"] if sign * w["value"] > 0}
